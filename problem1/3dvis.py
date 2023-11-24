@@ -40,8 +40,7 @@ class Visualizer():
         
         labelled_points = np.array([data["color_map"][label[0]] for label in data["sem_label"]])
         normalized_point = labelled_points / 255.
-        print(normalized_point)
-        self.sem_vis.set_data(points, face_color=normalized_point, size=3)
+        self.sem_vis.set_data(points, edge_color = normalized_point,face_color=normalized_point, size=3)
     
     def update_boxes(self, corners):
         '''
@@ -101,9 +100,6 @@ if __name__ == '__main__':
         p7 = location+dimensions[1]/2-dimensions[2]/2
 
         corners.append(np.array([p0, p1, p2, p3, p4, p5, p6, p7]))
-        # break
-    # print(np.array(corners).reshape(-1,3))
-    print(np.array(corners).shape)
 
     visualizer.update_boxes(np.array(corners))
     vispy.app.run()

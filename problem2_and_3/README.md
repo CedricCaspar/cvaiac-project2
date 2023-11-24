@@ -3,7 +3,7 @@
 ### Environment Setup
 
 If not already done, please follow the [First Tutorial](https://www.trace.ethz.ch/teaching/CVAIAC2023/exercises/Exercise_01-intro_to_slurm_ac_course.pdf) to setup your environment. We can keep using the environment from project 1.
-To setup the specific environemnt for this exercise you should run (in an interactive session with a GPU):
+To setup the specific environment for this exercise you should run (in an interactive session with a GPU):
 ```shell script
 conda activate py39
 # Assuming that you already did install project 1 requirments.txt
@@ -13,7 +13,7 @@ PIP_CACHE_DIR=/srv/beegfs-benderdata/scratch/$USER/data pip install -r requireme
 ### Interactive Debugging (Problem 2.1-2.5)
 
 Problem 2.1-2.5 do not require a GPU, so you can request a interactive session without a GPU.
-We recomand using CPU only jobs for these tasks, as you can be kicked out of GPU sessions, if you do not utilize the GPU.
+We reccomend using CPU only jobs for these tasks, as you can be kicked out of GPU sessions, if you do not utilize the GPU.
 You can launch an interactive session with:
 
 ```shell script
