@@ -37,7 +37,11 @@ class Visualizer():
         Task: Change this function such that each point
         is colored depending on its semantic label
         '''
-        self.sem_vis.set_data(points, size=3)
+        
+        labelled_points = np.array([data["color_map"][label[0]] for label in data["sem_label"]])
+        normalized_point = labelled_points / 255.
+        print(normalized_point)
+        self.sem_vis.set_data(points, face_color=normalized_point, size=3)
     
     def update_boxes(self, corners):
         '''
