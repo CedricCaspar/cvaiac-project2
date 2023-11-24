@@ -62,6 +62,8 @@ class Visualizer():
         for i in range(corners.shape[0]):
             connect = np.concatenate((connect, self.connect+8*i), axis=0) \
                       if i>0 else self.connect
+            
+            
         self.obj_vis.set_data(corners.reshape(-1,3),
                               connect=connect,
                               width=2,
@@ -76,6 +78,34 @@ if __name__ == '__main__':
     annotations. You can visualize the bounding boxes using
     visualizer.update_boxes(corners)
     '''
+    # Only need dimensions, location and rotation_y
+    # (N, 8, 3)
+    corners = []
+    for car in data["objects"]:
+        dimensions = car[8:11]
+        location = np.array(car[11:14])
+        rot_y = car[14]
+
+        location = np.array([car[13], -car[11], -car[12]])
+
+        dimensions = [dimensions[0]*np.array([0,0,1]), dimensions[1]*np.array([0,1,0]), dimensions[2]*np.array([1,0,0])]
+        
+        p0 = location+dimensions[0]+dimensions[1]/2+dimensions[2]/2
+        p1 = location+dimensions[0]-dimensions[1]/2+dimensions[2]/2
+        p2 = location+dimensions[0]-dimensions[1]/2-dimensions[2]/2
+        p3 = location+dimensions[0]+dimensions[1]/2-dimensions[2]/2
+
+        p4 = location+dimensions[1]/2+dimensions[2]/2
+        p5 = location-dimensions[1]/2+dimensions[2]/2
+        p6 = location-dimensions[1]/2-dimensions[2]/2
+        p7 = location+dimensions[1]/2-dimensions[2]/2
+
+        corners.append(np.array([p0, p1, p2, p3, p4, p5, p6, p7]))
+        # break
+    # print(np.array(corners).reshape(-1,3))
+    print(np.array(corners).shape)
+
+    visualizer.update_boxes(np.array(corners))
     vispy.app.run()
 
 
