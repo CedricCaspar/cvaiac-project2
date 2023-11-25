@@ -40,6 +40,9 @@ class Visualizer():
         
         labelled_points = np.array([data["color_map"][label[0]] for label in data["sem_label"]])
         normalized_point = labelled_points / 255.
+        #convert bgr to rgb
+        print(normalized_point.shape)
+        normalized_point = normalized_point[:, ::-1]
         self.sem_vis.set_data(points, edge_color = normalized_point,face_color=normalized_point, size=3)
     
     def update_boxes(self, corners):
