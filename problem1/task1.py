@@ -49,6 +49,7 @@ for i in range(pixels.shape[0]):
     y = pixels[i, 1]
     if x >= 0 and x < img.shape[1] and y >= 0 and y < img.shape[0]:
         img[y, x, :] = color_map[sem_labels[i, 0]][::-1]
+        
         # do a cross like shape for every point to make it more visible
         if(x-1 >= 0):
             img[y, x-1, :] = color_map[sem_labels[i, 0]][::-1]
