@@ -41,7 +41,6 @@ class Visualizer():
         labelled_points = np.array([data["color_map"][label[0]] for label in data["sem_label"]])
         normalized_point = labelled_points / 255.
         #convert bgr to rgb
-        print(normalized_point.shape)
         normalized_point = normalized_point[:, ::-1]
         self.sem_vis.set_data(points, edge_color = normalized_point,face_color=normalized_point, size=3)
     
@@ -88,9 +87,16 @@ if __name__ == '__main__':
         location = np.array(car[11:14])
         rot_y = car[14]
 
+        R_z = np.matrix([
+            [np.cos(rot_y), -np.sin(rot_y), 0],
+            [np.sin(rot_y), np.cos(rot_y), 0],
+            [0, 0, 1]
+        ])
+
         location = np.array([car[13], -car[11], -car[12]])
 
-        dimensions = [dimensions[0]*np.array([0,0,1]), dimensions[1]*np.array([0,1,0]), dimensions[2]*np.array([1,0,0])]
+        dimensions = [dimensions[0]*np.array([0,0,1]), dimensions[1]*np.array([1,0,0]), dimensions[2]*np.array([0,1,0])]
+        dimensions = np.dot(dimensions, R_z) # We rotate the cars
         
         p0 = location+dimensions[0]+dimensions[1]/2+dimensions[2]/2
         p1 = location+dimensions[0]-dimensions[1]/2+dimensions[2]/2
