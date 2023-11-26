@@ -1,6 +1,7 @@
+#%%
 import os
 from load_data import load_data
-from PIL import Image
+from PIL import Image, ImageDraw
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -27,6 +28,7 @@ point_cloud_hom = np.hstack((point_cloud, np.ones((point_cloud.shape[0], 1))))
 
 # Transform points to Cam 0 coordinates
 point_cloud_cam0 = np.dot(T_cam0_velo, point_cloud_hom.T).T
+
 
 # Filter out points behind the camera
 # this test works, because camera 0 and camera 2 are parallel
@@ -60,7 +62,92 @@ for i in range(pixels.shape[0]):
         if(y+1 < img.shape[0]):
             img[y+1, x, :] = color_map[sem_labels[i, 0]][::-1]
         
-# Safe image
+
+# Drawing bounding boxes around cars
+# 0. Get the 3d position of the corners for each bounding box:^(identical to 3dvis.py task) 
+
+
+def project_3d_to_2d(points):
+    points = points.reshape((-1,3))
+
+    # Add a fourth coordinate with unit value to get homogenous coordinates
+    points_hom = np.hstack((points, np.ones((points.shape[0], 1))))
+
+    # # Velo coords to car2 cords
+    points_hom = np.dot(data['T_cam2_velo'], points_hom.T).T
+
+    #FIXME filter out points behind camera!
+
+    # Apply intrinsic projection matrix to obtain 2d pixel coordinates (still homogenous)
+    pixels = np.dot(data['P_rect_20'], points_hom.T).T
+
+    # Normalize the pixel coordinates (remove homogeneous coordinate)
+    pixels = pixels[:, :2] / pixels[:, 2:]
+
+    print(pixels)
+    # Round pixel coordinates to nearest integer
+    pixels = np.round(pixels).astype(np.int32)
+
+    return pixels
+
+corners = []
+for car in data["objects"]:
+    dimensions = car[8:11]
+    location = np.array(car[11:14])
+    rot_y = car[14]
+
+    R_z = np.matrix([
+        [np.cos(rot_y), -np.sin(rot_y), 0],
+        [np.sin(rot_y), np.cos(rot_y), 0],
+        [0, 0, 1]
+    ])
+
+    location = np.array([car[13], -car[11], -car[12]])
+
+    dimensions = [dimensions[0]*np.array([0,0,1]), dimensions[1]*np.array([1,0,0]), dimensions[2]*np.array([0,1,0])]
+    dimensions = np.dot(dimensions, R_z) # We rotate the cars
+    
+    p0 = location+dimensions[0]+dimensions[1]/2+dimensions[2]/2
+    p1 = location+dimensions[0]-dimensions[1]/2+dimensions[2]/2
+    p2 = location+dimensions[0]-dimensions[1]/2-dimensions[2]/2
+    p3 = location+dimensions[0]+dimensions[1]/2-dimensions[2]/2
+
+    p4 = location+dimensions[1]/2+dimensions[2]/2
+    p5 = location-dimensions[1]/2+dimensions[2]/2
+    p6 = location-dimensions[1]/2-dimensions[2]/2
+    p7 = location+dimensions[1]/2-dimensions[2]/2
+
+    print(p0)
+
+    projected_corners = project_3d_to_2d(np.array([p0, p1, p2, p3, p4, p5, p6, p7]))
+
+    corners.append(projected_corners)
+
 img = img.astype('uint8')  # Convert to uint8
 im = Image.fromarray(img)
+draw = ImageDraw.Draw(im)
+
+
+
+box_color = (0,255,0)
+box_line_width = 4
+for car in corners:
+    draw.line([tuple(car[0]), tuple(car[1])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[1]), tuple(car[2])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[2]), tuple(car[3])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[3]), tuple(car[0])], fill=box_color, width=box_line_width)
+
+    draw.line([tuple(car[4]), tuple(car[5])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[5]), tuple(car[6])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[6]), tuple(car[7])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[7]), tuple(car[4])], fill=box_color, width=box_line_width)
+
+    draw.line([tuple(car[0]), tuple(car[4])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[1]), tuple(car[5])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[2]), tuple(car[6])], fill=box_color, width=box_line_width)
+    draw.line([tuple(car[3]), tuple(car[7])], fill=box_color, width=box_line_width)
+
+
+# Save image
+im.show()
 im.save("image_task1.jpeg")
