@@ -66,14 +66,15 @@ def get_iou(pred, target):
     #TODO evtl pre-compute the lists of N and M
     for i in range(N):
         for j in range(M):
-            pred_list = [tuple(point) for point in pred_corners[i][0:4]]
-            target_list = [tuple(point) for point in target_corners[j][0:4]]
+            # This is very messy: I take the x and z coords of each point, ignore the y component
+            pred_list = [tuple([point[0],point[2]]) for point in pred_corners[i][0:4]]
+            target_list = [tuple([point[0], point[2]]) for point in target_corners[j][0:4]]
 
             shape1_polygon = Polygon(pred_list)
             shape2_polygon = Polygon(target_list)
 
-            print(shape1_polygon)
-            print(shape2_polygon)
+            # print(shape1_polygon)
+            # print(shape2_polygon)
             #FIXME there is something wired with the height of cars. I thought we assume they are all on the same plane
 
             # Find the intersecting area
@@ -82,7 +83,7 @@ def get_iou(pred, target):
             # Find the union area
             union_area = shape1_polygon.union(shape2_polygon).area
 
-            print("Intr: ", intersection_area, " | U: ", union_area)
+            #print("Intr: ", intersection_area, " | U: ", union_area)
 
             # Compute IoU
             # FIXME account for height, by taking minimum of the two heights for intersection
@@ -91,7 +92,7 @@ def get_iou(pred, target):
             else:
                 iou = intersection_area / union_area
             total_iou[i][j] = iou
-    print(total_iou)
+    #print(total_iou)
     return total_iou
 
 def compute_recall(pred, target, threshold):
@@ -108,10 +109,26 @@ def compute_recall(pred, target, threshold):
     M = target.shape[0]
     #print("Pred: ",pred.shape, "| Targ: ",target.shape)
     print("MIN: ",min(N,M))
-    # Are the targets and predicitons already matched up?
     iou = get_iou(pred, target)
 
+
+    # -------------- FIXME all below is WRONG WRONG WRONG and only used for debugging
+    # get max iou for each target (unique?)
+    max_values_per_column = np.max(iou, axis=0)
+    TP = 0
+    FN = 0
+    for entry in max_values_per_column:
+        if entry>threshold:
+            TP+=1
+        else:
+            FN+=1
+
+
+    recall  =TP/(TP+FN)
+
     print("================")
+
+    return recall
     
 
 
