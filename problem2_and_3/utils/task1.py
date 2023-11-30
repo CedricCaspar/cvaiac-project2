@@ -125,6 +125,9 @@ def get_iou(pred, target, verbose=False):
                 iou = 0
             else:
                 iou = intersection_volume / union_volume
+            if verbose:
+                print(f'Result: {iou}')
+                print("!---------------------------------------------------!")
             total_iou[i][j] = iou
     #print(total_iou)
     return total_iou
@@ -172,6 +175,6 @@ if __name__ == '__main__':
     print("!Tests run manually!")
     # (N,7) 3D bounding box with (x,y,z,h,w,l,ry)
 
-    gt=np.array([[0,0,0,10,100,100,0], [5,0,0,10,100,100,0], [0,0,5,10,100,100,0]])
-    pred=np.array([[0,0,0,10,100,100,0], [0,0,0,20,100,100,0], [0,0,0,5,100,100,0]])
+    gt=np.array([[0,5,0,10,1,1,0], [0,0,0,10,1,1,0]])
+    pred=np.array([[0,0,0,10,1,1,0], [0,0,0,10,1,1,np.pi/2], [0,0,0,10,1,1,np.pi/3]])
     print(get_iou(pred=pred, target=gt, verbose=True))
