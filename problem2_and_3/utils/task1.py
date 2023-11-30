@@ -1,5 +1,5 @@
 import numpy as np
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, LineString
 
 def label2corners(label):
     '''
@@ -75,22 +75,44 @@ def get_iou(pred, target):
 
             # print(shape1_polygon)
             # print(shape2_polygon)
-            #FIXME there is something wired with the height of cars. I thought we assume they are all on the same plane
 
             # Find the intersecting area
             intersection_area = shape1_polygon.intersection(shape2_polygon).area
-
-            # Find the union area
-            union_area = shape1_polygon.union(shape2_polygon).area
+            
+            # if intersection area is 0 then the IoU is always 0
+            #if intersection_area == 0:
+            #    total_iou[i][j] = 0
+            #    continue
+            
+            # calculate y intersection
+            line1 = LineString([(pred_corners[i][0][1], 0), (pred_corners[i][4][1], 0)])
+            line2 = LineString([(target_corners[j][0][1], 0), (pred_corners[j][4][1], 0)])
+            
+            intersection_y = line1.intersection(line2)
+            #print(type(intersection_y))
+            y_offset = 0 if intersection_y.is_empty else intersection_y.length
+            
+            # if y_offset is 0 then the IoU is always 0
+            #if y_offset == 0:
+            #    total_iou[i][j] = 0
+            #    continue
+            
+            intersection_volume = intersection_area * abs(y_offset)
+            
+            # Find the union volume
+            volume_pred = pred[i][3] * pred[i][4] * pred[i][5]
+            volume_target = target[j][3] * target[j][4] * target[j][5]
+            
+            union_volume = volume_pred + volume_target - intersection_volume
+            
 
             #print("Intr: ", intersection_area, " | U: ", union_area)
 
             # Compute IoU
-            # FIXME account for height, by taking minimum of the two heights for intersection
-            if union_area == 0:
+            if union_volume == 0:
                 iou = 0
             else:
-                iou = intersection_area / union_area
+                iou = intersection_volume / union_volume
             total_iou[i][j] = iou
     #print(total_iou)
     return total_iou
@@ -108,25 +130,24 @@ def compute_recall(pred, target, threshold):
     N = pred.shape[0]
     M = target.shape[0]
     #print("Pred: ",pred.shape, "| Targ: ",target.shape)
-    print("MIN: ",min(N,M))
+    #print("MIN: ",min(N,M))
     iou = get_iou(pred, target)
-
-
-    # -------------- FIXME all below is WRONG WRONG WRONG and only used for debugging
-    # get max iou for each target (unique?)
-    max_values_per_column = np.max(iou, axis=0)
+    
     TP = 0
     FN = 0
-    for entry in max_values_per_column:
-        if entry>threshold:
+    for i in range(N):
+        max_iou = np.max(iou[i])
+        if max_iou>=threshold:
             TP+=1
-        else:
+
+    for i in range(M):
+        max_iou = np.max(iou[:,i])
+        if max_iou<threshold:
             FN+=1
-
-
+            
     recall  =TP/(TP+FN)
 
-    print("================")
+    #print("================")
 
     return recall
     
