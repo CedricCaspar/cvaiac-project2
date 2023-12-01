@@ -69,10 +69,55 @@ class Visualizer():
                               connect=connect,
                               width=2,
                               color=[0,1,0,1])
+        
+    def filter_fov(self, data):
+        velodyne_points = data['velodyne'][:,:3]
+        T_cam0_velo = data['T_cam2_velo']
+        P_rect_20 = data['P_rect_20']
+        
+        velodyne_points_hom = np.hstack((velodyne_points, np.ones((velodyne_points.shape[0], 1))))
+        point_cloud_cam0  = np.dot(T_cam0_velo, velodyne_points_hom.T).T
+        
+        # Filter points behind camera
+        valid_points_mask = point_cloud_cam0[:, 2] > 0
+        point_cloud_cam0 = point_cloud_cam0[valid_points_mask]
+        
+        # apply filter to original velodyne points and semantic labels
+        velodyne_points = velodyne_points[valid_points_mask]
+        sem_labels = data['sem_label'][valid_points_mask]
+        
+        # Apply intrinsic projection matrix to obtain 2d pixel coordinates (still homogenous)
+        pixels = np.dot(P_rect_20, point_cloud_cam0.T).T
 
+        # Normalize the pixel coordinates (remove homogeneous coordinate)
+        pixels = pixels[:, :2] / pixels[:, 2:]
+
+        # Round pixel coordinates to nearest integer
+        pixels = np.round(pixels).astype(np.int32)
+        
+        # Filter points outside of image
+        img_height = data['image_2'].shape[0]
+        img_width = data['image_2'].shape[1]
+        
+        # create mask for points inside image
+        image_mask = (pixels[:,0] >= 0) & (pixels[:,0] < img_width) & (pixels[:,1] >= 0) & (pixels[:,1] < img_height)
+    
+        # apply filter to original velodyne points and semantic labels and assing them to dictionary       
+        data['velodyne'] = velodyne_points[image_mask]
+        data['sem_label'] = sem_labels[image_mask]
+
+        return data
+        
+        
 if __name__ == '__main__':
     data = load_data('data/demo.p') # Change to data.p for your final submission 
     visualizer = Visualizer()
+    
+    # change this to True to filter all points in the cam2 fov
+    filter = False
+    if(filter):
+        data = visualizer.filter_fov(data)
+
     visualizer.update(data['velodyne'][:,:3])
     '''
     Task: Compute all bounding box corners from given
@@ -112,7 +157,3 @@ if __name__ == '__main__':
 
     visualizer.update_boxes(np.array(corners))
     vispy.app.run()
-
-
-
-

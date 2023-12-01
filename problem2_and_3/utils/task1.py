@@ -1,5 +1,6 @@
 import numpy as np
 from shapely.geometry import Polygon, LineString
+import math
 
 def label2corners(label):
     '''
@@ -22,13 +23,12 @@ def label2corners(label):
             [-np.sin(rot_y), 0, np.cos(rot_y)]
         ])
         
-        dimensions = [length*np.array([1,0,0]), height*np.array([0,-1,0]), width*np.array([0,0,1])]
+        dimensions = np.matrix([[length, 0, 0], [0, -height, 0], [0, 0, width]])
         
         # rotate around y axis
         dimensions = np.dot(dimensions, R_y)
         
         # compute the corners of the bounding box in cam0 coordinates
-        
         # lower 4 points
         p0 = location + dimensions[0]/2 + dimensions[2]/2
         p1 = location + dimensions[0]/2 - dimensions[2]/2
@@ -53,83 +53,73 @@ def get_iou(pred, target, verbose=False):
     Task 1
     input
         pred (N,7) 3D bounding box corners
-        target (N,7) 3D bounding box corners
+        target (N,7) 3D bounding box corners -> (M,7)?
     output
         iou (N,M) pairwise 3D intersection-over-union
     '''
     N = pred.shape[0]
     M = target.shape[0]
     total_iou = np.zeros((N,M))
+    
+    # convert the labels to corners
     pred_corners = label2corners(pred)
-    target_corners = label2corners(target)  #FIXME eventually write a custom funciton which only returns 2d points
-    #TODO evtl pre-compute the lists of N and M
+    target_corners = label2corners(target) 
+    
+    # get the bottom faces of the bounding boxes
+    pred_3d_bottom_faces = pred_corners[:,0:4,:]
+    pred_2d_bottom_faces = np.delete(pred_3d_bottom_faces, 1, 2)
+    
+    target_3d_bottom_faces = target_corners[:,0:4,:]
+    target_2d_bottom_faces = np.delete(target_3d_bottom_faces, 1, 2)
+    
+    target_polygon_list = []
+    target_line_list = []
+    target_volume_list = []
+    
+    # precompute the target polygons, lines and volumes
+    for i in range(M):
+        target_polygon_list.append(Polygon(target_2d_bottom_faces[i]))
+        target_line_list.append(LineString([(target_corners[i][0][1], 0), (target_corners[i][4][1], 0)]))
+        target_volume_list.append(target[i][3] * target[i][4] * target[i][5])
+        
     for i in range(N):
+        # compute the prediction polygon, line and volume
+        pred_polygon = Polygon(pred_2d_bottom_faces[i])
+        line1 = LineString([(pred_corners[i][0][1], 0), (pred_corners[i][4][1], 0)])
+        volume_pred = pred[i][3] * pred[i][4] * pred[i][5]
+        
+        # loop over all target polygons
         for j in range(M):
-
-            if verbose:
-                print(f'Pred {i} vs GT {j} | {pred[i]}, {target[j]}')
-                print(pred_corners[i])
-                print(target_corners[j])
-
-            pred_list = [tuple([point[0],point[2]]) for point in pred_corners[i][0:4]]
-            target_list = [tuple([point[0], point[2]]) for point in target_corners[j][0:4]]
-
-            shape1_polygon = Polygon(pred_list)
-            shape2_polygon = Polygon(target_list)
-
-            # print(shape1_polygon)
-            # print(shape2_polygon)
-
             # Find the intersecting area
-            intersection_area = shape1_polygon.intersection(shape2_polygon).area
-            if verbose:
-                print(f'Intersection area: {intersection_area}')
+            intersection_area = pred_polygon.intersection(target_polygon_list[j]).area
+                
             # if intersection area is 0 then the IoU is always 0
-            #if intersection_area == 0:
-            #    total_iou[i][j] = 0
-            #    continue
+            if intersection_area == 0:
+                total_iou[i][j] = 0
+                continue
             
-            # calculate y intersection
-            line1 = LineString([(pred_corners[i][0][1], 0), (pred_corners[i][4][1], 0)])
-            line2 = LineString([(target_corners[j][0][1], 0), (target_corners[j][4][1], 0)])
-            
-            intersection_y = line1.intersection(line2)
-            y_offset = 0 if intersection_y.is_empty else intersection_y.length
-            if verbose:
-                print(f'Line1: {line1}, Line2: {line2} | Intersection line: {intersection_y}')
-                print(f'Intersection length: {y_offset}')
+            # calculate y intersection height
+            intersection_y = line1.intersection(target_line_list[j])
+            intersection_height = 0 if intersection_y.is_empty else intersection_y.length
                             
-            # if y_offset is 0 then the IoU is always 0
-            #if y_offset == 0:
-            #    total_iou[i][j] = 0
-            #    continue
+            # if intersection_height is 0 then the IoU is always 0
+            if intersection_height == 0:
+                total_iou[i][j] = 0
+                continue
             
-            intersection_volume = intersection_area * abs(y_offset)
-            if verbose:
-                print(f'Intersection volume: {intersection_volume}')
+            intersection_volume = intersection_area * abs(intersection_height)
+
             # Find the union volume
-            volume_pred = pred[i][3] * pred[i][4] * pred[i][5]
-            volume_target = target[j][3] * target[j][4] * target[j][5]
-            
-            union_volume = volume_pred + volume_target - intersection_volume
-            if verbose:
-                print(f'Pred volume: {volume_pred}')
-                print(f'Target volume: {volume_target}')
-                print(f'Union volume: {union_volume}')
-
-
-            #print("Intr: ", intersection_area, " | U: ", union_area)
+            union_volume = volume_pred + target_volume_list[j] - intersection_volume
 
             # Compute IoU
             if union_volume == 0:
                 iou = 0
             else:
                 iou = intersection_volume / union_volume
-            if verbose:
-                print(f'Result: {iou}')
-                print("!---------------------------------------------------!")
+
             total_iou[i][j] = iou
-    #print(total_iou)
+            
     return total_iou
 
 def compute_recall(pred, target, threshold):
@@ -142,33 +132,18 @@ def compute_recall(pred, target, threshold):
     output
         recall (float) recall for the scene
     '''
-    N = pred.shape[0]
-    M = target.shape[0]
-    #print("Pred: ",pred.shape, "| Targ: ",target.shape)
-    #print("MIN: ",min(N,M))
+    # compute the iou matrix
     iou = get_iou(pred, target)
     
-    TP = 0
-    FN = 0
-    for i in range(N):
-        max_iou = np.max(iou[i])
-        if max_iou>=threshold:
-            TP+=1
+    # test if any of the pred iou values is above the threshold => TP, else FN     
+    res = np.any(iou >= threshold, axis=0)
+    TP = np.sum(res)
+    FN = res.shape[0] - TP
 
-    for i in range(M):
-        max_iou = np.max(iou[:,i])
-        if max_iou<threshold:
-            FN+=1
-            
-    recall  =TP/(TP+FN)
-
-    #print("================")
+    recall  = TP / (TP + FN)
 
     return recall
     
-
-
-    pass
 
 if __name__ == '__main__':
     print("!---------------------------------------------------!")    
@@ -177,4 +152,11 @@ if __name__ == '__main__':
 
     gt=np.array([[0,5,0,10,1,1,0], [0,0,0,10,1,1,0]])
     pred=np.array([[0,0,0,10,1,1,0], [0,0,0,10,1,1,np.pi/2], [0,0,0,10,1,1,np.pi/3]])
-    print(get_iou(pred=pred, target=gt, verbose=True))
+    
+    #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
+    #pred = np.array([[0,0,0,1,1,1,0]])
+    
+    #print(get_iou(pred=pred, target=gt, verbose=True))
+    print(compute_recall(pred=pred, target=gt, threshold=0.5))
+
+   
