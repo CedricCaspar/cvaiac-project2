@@ -2,6 +2,7 @@ import numpy as np
 from shapely.geometry import Polygon, LineString
 import math
 
+
 def label2corners(label):
     '''
     Task 1
@@ -13,12 +14,14 @@ def label2corners(label):
     corners = []
     N = len(label)
 
-    n_cos = np.cos(label[:, 6])
-    n_sin = np.sin(label[:, 6])
+    n_cos = np.cos(-label[:, 6])
+    n_sin = np.sin(-label[:, 6])
     rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
-    dimensions = np.array([label[:, 5], np.zeros(N), np.zeros(N), np.zeros(N), -label[:, 3], np.zeros(N), np.zeros(N), np.zeros(N), label[:, 4]]).T.reshape(N, 3, 3)
+    dimensions = np.array(
+        [label[:, 5], np.zeros(N), np.zeros(N), np.zeros(N), -label[:, 3], np.zeros(N), np.zeros(N), np.zeros(N),
+         label[:, 4]]).T.reshape(N, 3, 3)
 
-    rot_dimensions = np.einsum('nij,nkj->nik',dimensions, rot_y)
+    rot_dimensions = np.einsum('nij,nkj->nik', dimensions, rot_y)
 
     half_dim = rot_dimensions / 2
 
@@ -35,6 +38,7 @@ def label2corners(label):
     res = np.stack((p0, p1, p2, p3, p4, p5, p6, p7), axis=1)
     return res
 
+
 def get_iou(pred, target, verbose=False):
     '''
     Task 1
@@ -46,54 +50,54 @@ def get_iou(pred, target, verbose=False):
     '''
     N = pred.shape[0]
     M = target.shape[0]
-    total_iou = np.zeros((N,M))
-    
+    total_iou = np.zeros((N, M))
+
     # convert the labels to corners
     pred_corners = label2corners(pred)
-    target_corners = label2corners(target) 
-    
+    target_corners = label2corners(target)
+
     # get the bottom faces of the bounding boxes
-    pred_3d_bottom_faces = pred_corners[:,0:4,:]
+    pred_3d_bottom_faces = pred_corners[:, 0:4, :]
     pred_2d_bottom_faces = np.delete(pred_3d_bottom_faces, 1, 2)
-    
-    target_3d_bottom_faces = target_corners[:,0:4,:]
+
+    target_3d_bottom_faces = target_corners[:, 0:4, :]
     target_2d_bottom_faces = np.delete(target_3d_bottom_faces, 1, 2)
-    
+
     target_polygon_list = []
     target_line_list = []
     target_volume_list = []
-    
+
     # precompute the target polygons, lines and volumes
     for i in range(M):
         target_polygon_list.append(Polygon(target_2d_bottom_faces[i]))
         target_line_list.append(LineString([(target_corners[i][0][1], 0), (target_corners[i][4][1], 0)]))
         target_volume_list.append(target[i][3] * target[i][4] * target[i][5])
-        
+
     for i in range(N):
         # compute the prediction polygon, line and volume
         pred_polygon = Polygon(pred_2d_bottom_faces[i])
         line1 = LineString([(pred_corners[i][0][1], 0), (pred_corners[i][4][1], 0)])
         volume_pred = pred[i][3] * pred[i][4] * pred[i][5]
-        
+
         # loop over all target polygons
         for j in range(M):
             # Find the intersecting area
             intersection_area = pred_polygon.intersection(target_polygon_list[j]).area
-                
+
             # if intersection area is 0 then the IoU is always 0
             if intersection_area == 0:
                 total_iou[i][j] = 0
                 continue
-            
+
             # calculate y intersection height
             intersection_y = line1.intersection(target_line_list[j])
             intersection_height = 0 if intersection_y.is_empty else intersection_y.length
-                            
+
             # if intersection_height is 0 then the IoU is always 0
             if intersection_height == 0:
                 total_iou[i][j] = 0
                 continue
-            
+
             intersection_volume = intersection_area * abs(intersection_height)
 
             # Find the union volume
@@ -106,8 +110,9 @@ def get_iou(pred, target, verbose=False):
                 iou = intersection_volume / union_volume
 
             total_iou[i][j] = iou
-            
+
     return total_iou
+
 
 def compute_recall(pred, target, threshold):
     '''
@@ -121,29 +126,27 @@ def compute_recall(pred, target, threshold):
     '''
     # compute the iou matrix
     iou = get_iou(pred, target)
-    
+
     # test if any of the pred iou values is above the threshold => TP, else FN     
     res = np.any(iou >= threshold, axis=0)
     TP = np.sum(res)
     FN = res.shape[0] - TP
 
-    recall  = TP / (TP + FN)
+    recall = TP / (TP + FN)
 
     return recall
-    
+
 
 if __name__ == '__main__':
-    print("!---------------------------------------------------!")    
+    print("!---------------------------------------------------!")
     print("!Tests run manually!")
     # (N,7) 3D bounding box with (x,y,z,h,w,l,ry)
 
-    gt=np.array([[0,0,0,10,1,1,np.pi/4], [0,0,0,10,1,1,np.pi/5]])
-    pred=np.array([[0,0,0,10,1,1,np.pi/3]])
-    
-    #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
-    #pred = np.array([[0,0,0,1,1,1,0]])
-    
-    print(get_iou(pred=pred, target=gt, verbose=True))
-    #print(compute_recall(pred=pred, target=gt, threshold=0.5))
+    gt = np.array([[0, 0, 0, 10, 1, 1, np.pi / 4], [0, 0, 0, 10, 1, 1, np.pi / 5]])
+    pred = np.array([[0, 0, 0, 10, 1, 1, np.pi / 3]])
 
-   
+    # gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
+    # pred = np.array([[0,0,0,1,1,1,0]])
+
+    print(get_iou(pred=pred, target=gt, verbose=True))
+    # print(compute_recall(pred=pred, target=gt, threshold=0.5))

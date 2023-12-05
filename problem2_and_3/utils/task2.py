@@ -52,8 +52,6 @@ def point_in_box(point, corners, verbose=False):
 
     return True
 
-
-def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
 def point_in_box_all(points, corners, verbose=False):
     #TODO maybe it is faster to do the y check also with the others?, but i think probably not
     # calculate if point is below the y value of the bottom face or above the y value of the top face for all points simultaneously
@@ -395,12 +393,27 @@ if __name__ == '__main__':
     # close the file
     file.close()
     visualizer = Visualizer()
+    enlarged_pred = enlarge_box(pred, config['delta'])
 
-    valid_pred, points_in_enlarged_box, features_in_enlarged_box = roi_pool(pred=pred,
-                                                                            xyz=xyz,
-                                                                            feat=features,
-                                                                            config=config)
+    # get the corners of the enlarged bounding boxes
+    enlarged_pred_corners = label2corners(enlarged_pred)
+    one_large = np.array([enlarged_pred_corners[29, :, :]])
+    one_pred = label2corners(np.array([pred[29, :]]))
+    one_large1 = np.array([enlarged_pred_corners[52, :, :]])
+    one_pred1 = label2corners(np.array([pred[52, :]]))
+    one_large2 = np.array([enlarged_pred_corners[53, :, :]])
+    one_pred2 = label2corners(np.array([pred[53, :]]))
+    one_large3 = np.array([enlarged_pred_corners[61, :, :]])
+    one_pred3 = label2corners(np.array([pred[61, :]]))
+    one_large4 = np.array([enlarged_pred_corners[71, :, :]])
+    one_pred4 = label2corners(np.array([pred[71, :]]))
+
+    res = np.concatenate((one_pred, one_large, one_pred4, one_large4, one_pred3, one_large3, one_pred2, one_pred1, one_large1, one_large2), axis=0)
+    # valid_pred, points_in_enlarged_box, features_in_enlarged_box = roi_pool(pred=pred,xyz=xyz,feat=features,config=config)
     print("Calcuation done!!!!!!!")
-    visualizer.update(points_in_enlarged_box.reshape((-1, 3)))
-    visualizer.update_boxes(label2corners(valid_pred))
+    visualizer.update(xyz)
+    visualizer.update_boxes(res)
+    # visualizer.update_boxes(label2corners(pred))
+    # visualizer.update(points_in_enlarged_box.reshape((-1, 3)))
+    # visualizer.update_boxes(label2corners(valid_pred))
     vispy.app.run()
