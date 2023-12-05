@@ -32,8 +32,6 @@ def point_in_box(point, corners, verbose=False):
     v = c3 - c2
     
     if np.sign(np.dot(u, c1) - np.dot(u, point)) * np.sign(np.dot(u, c2) - np.dot(u, point)) > 0:
-        #print("np.sign(np.dot(u,c1) - np.dot(u, point)): ", np.sign(np.dot(u,c1) - np.dot(u, point)))
-        #print("np.sign(np.dot(u,c2) - np.dot(u, point)): ", np.sign(np.dot(u,c2) - np.dot(u, point)))
         if(verbose):
             print("point is not in box because of x value")
         return False
@@ -52,19 +50,7 @@ def inside_test(point , cube3d):
 
     Returns the indices of the points array which are outside the cube3d
     """
-    #print(point)
     t1,t2,t3,t4,b1,b2,b3,b4 = cube3d
-    
-    '''
-    print("b1: ", b1)
-    print("b2: ", b2)
-    print("b3: ", b3)
-    print("b4: ", b4)
-    print("t1: ", t1)
-    print("t2: ", t2)
-    print("t3: ", t3)
-    print("t4: ", t4)
-    '''
 
     dir1 = (t3-b3)
     size1 = np.linalg.norm(dir1)
@@ -89,14 +75,68 @@ def inside_test(point , cube3d):
     if(np.absolute(np.dot(dir_vec, dir3)) * 2 > size3):
         return False
 
-    #res1 = np.where( (np.absolute(np.dot(dir_vec, dir1)) * 2) > size1 )[0]
-    #res2 = np.where( (np.absolute(np.dot(dir_vec, dir2)) * 2) > size2 )[0]
-    #res3 = np.where( (np.absolute(np.dot(dir_vec, dir3)) * 2) > size3 )[0]
-
     return True
 
-def point_in_box_all(points, corners, verbose=False):
-    #TODO maybe it is faster to do the y check also with the others?, but i think probably not 
+
+def inside_test_fast(points, corners):
+    t1,t2,t3,t4,b1,b2,b3,b4 = corners
+
+    dir1 = (t3-b3)
+    size1 = np.linalg.norm(dir1)
+    dir1 = dir1 / size1
+    
+    #y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
+
+    dir2 = (b2-b3)
+    size2 = np.linalg.norm(dir2)
+    dir2 = dir2 / size2
+
+    dir3 = (b4-b3)
+    size3 = np.linalg.norm(dir3)
+    dir3 = dir3 / size3
+
+    cube3d_center = (b3 + t1)/2.0
+    
+    dir_vec = points - cube3d_center
+    
+    # create a mask for all points, true if the point is inside the box, false if not
+    mask = np.logical_and(np.absolute(np.dot(dir_vec, dir1)) * 2 <= size1,
+                          np.logical_and(np.absolute(np.dot(dir_vec, dir2)) * 2 <= size2,
+                          np.absolute(np.dot(dir_vec, dir3)) * 2 <= size3))
+    
+    return mask
+
+def inside_test_fast_all(points, corners):
+    t1 = corners[:,0]
+    b2 = corners[:,5]
+    b3 = corners[:,6]
+    b4 = corners[:,7]
+    
+    y_mask = np.logical_and(points[:,1,np.newaxis] <= corners[:,0,1], points[:,1,np.newaxis] >= corners[:,4,1]).T
+
+    dir2 = (b2-b3)
+    size2 = np.linalg.norm(dir2,axis=1)[:,np.newaxis]
+    dir2 = dir2 / size2
+
+    dir3 = (b4-b3)
+    size3 = np.linalg.norm(dir3,axis=1)[:,np.newaxis]
+    dir3 = dir3 / size3
+
+    cube3d_center = (b3 + t1)/2.0
+    
+    #calculate direction vector by subtracting the center of the box from the points
+    dir_vec = points - cube3d_center[:,np.newaxis,:]
+
+    abs_dot2 = np.absolute(np.einsum('npi,ni -> np',dir_vec, dir2))
+    abs_dot3 = np.absolute(np.einsum('npi,ni -> np',dir_vec, dir3))
+
+    mask = np.logical_and(y_mask,
+                          np.logical_and(abs_dot2 * 2 <= size2,
+                          abs_dot3 * 2 <= size3))
+    return mask
+
+
+def point_in_box_all_points(points, corners, verbose=False):
     # calculate if point is below the y value of the bottom face or above the y value of the top face for all points simultaneously
     y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
     
@@ -113,18 +153,7 @@ def point_in_box_all(points, corners, verbose=False):
     
     dot_u_points = np.dot(points, u)
     dot_v_points = np.dot(points, v)
-    
-    '''print("points.shape: ", points.shape)
-    print("u.shape: ", u.shape)
-    
-    dot_u_points = np.dot(points, u)
-    
-    print("dot_u_points.shape: ", dot_u_points.shape)
-    
-    test = dot_u_c1 - dot_u_points
-    
-    print("test.shape: ", test.shape)
-    '''
+
     # calculate if point is in the box for all points simultaneously
     uv_mask = np.logical_and(np.sign(dot_u_c1 - dot_u_points) * np.sign(dot_u_c2 - dot_u_points) <= 0, 
                                 np.sign(dot_v_c3 - dot_v_points) * np.sign(dot_v_c2 - dot_v_points) <= 0)
@@ -134,11 +163,10 @@ def point_in_box_all(points, corners, verbose=False):
           
     return complete_mask
 
-def points_in_box_all_all(points, corners_array, verbose=False):
+def point_in_box_all_points_and_corners(points, corners_array, verbose=False):
     
     # calculate if point is below the y value of the bottom face or above the y value of the top face for all points and corners simultaneously
     y_mask = np.logical_and(points[:,1,np.newaxis] <= corners_array[:,0,1], points[:,1,np.newaxis] >= corners_array[:,4,1])
-    #print("y_mask.shape: ", y_mask.shape)
     
     c1 = corners_array[:,1]
     c2 = corners_array[:,2]
@@ -152,144 +180,35 @@ def points_in_box_all_all(points, corners_array, verbose=False):
     dot_v_c3 = np.einsum('ij,ij->i', c3, v)
     dot_v_c2 = np.einsum('ij,ij->i', c2, v)
     
-    #print("dot_u_c1.shape: ", dot_u_c1.shape)
-    
     dot_u_points = np.einsum('ij,kj->ik', points, u) # u: (100,3), points: (16384,3) -> (16384,100)
-    #print("dot_u_points.shape: ", dot_u_points.shape)
     dot_v_points = np.einsum('ij,kj->ik', points, v)
-    
-    test = dot_u_c1 - dot_u_points
-    '''print("test.shape: ", test.shape)
-    print("dot_u_c1[0]", dot_u_c1[0])
-    print("dot_u_points[0,0]", dot_u_points[0,0])
-    print("dot_u_points[1,0]", dot_u_points[1,0])
-    print("test[0,0]", test[0,0])
-    print("test[1,0]", test[1,0])'''
-    
+
     # calculate if point is in the box for all points simultaneously   
     uv_mask = np.logical_and(np.sign(dot_u_c1 - dot_u_points) * np.sign(dot_u_c2 - dot_u_points) <= 0,
                              np.sign(dot_v_c3 - dot_v_points) * np.sign(dot_v_c2 - dot_v_points) <= 0)
     
-    
     complete_mask = np.logical_and(y_mask, uv_mask)
     
-    #print("uv_mask.shape: ", uv_mask.shape)
     return complete_mask
-
-def get_points_and_features_in_box_basecase(pred, corners, xyz, feat, verbose=False):
-    count = 0
-    number_of_boxes = corners.shape[0]
-    number_of_points = xyz.shape[0]
-    
-    # test for every xyz point if it is in the box
-    points_per_box = []
-    features_per_box = []
-    pred_filtered = []
-    for i in range(number_of_boxes):
-        points_and_features = []
-        for j in range(number_of_points):
-            # test if the point is in the box
-            if inside_test(xyz[j], corners[i]):
-                # if the point is in the box, add it to the list of points and features
-                points_and_features.append((xyz[j], feat[j]))
-                if(verbose):
-                    print("point in box")
-                
-            else:
-                if(verbose):
-                    print("point not in box")
-        # test if there is at least one point in the box
-        if len(points_and_features) == 0:
-            #print("No points in box")
-            print("count: ", count)
-            count = count + 1
-            continue
-        
-        # if there are more than 512 points, randomly sample until 512
-        if len(points_and_features) > 512:
-            points_and_features = random.sample(points_and_features, 512)
-        
-        # if there are less than 512 points, randomly repeat points until 512
-        else:
-            while len(points_and_features) < 512:
-                points_and_features.append(random.choice(points_and_features))
-        
-        # add the points and features to the list of points and features
-        points, features = zip(*points_and_features)
-        points_per_box.append(points)
-        features_per_box.append(features)
-        pred_filtered.append(pred[i])
-
-        count = count + 1
-    # convert the lists to numpy arrays
-    pred_filtered = np.array(pred_filtered)
-    points_per_box = np.array(points_per_box)
-    features_per_box = np.array(features_per_box)
-            
-    return pred_filtered, points_per_box, features_per_box
 
 
 def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
-    mask = points_in_box_all_all(xyz, corners, verbose=verbose)
-    # pred: (100, 7)
-    xyz_feat = np.concatenate((xyz, feat), axis=1) #(16000, 3 + C)
+    #mask = point_in_box_all_points_and_corners(xyz, corners, verbose=verbose)
+    mask = inside_test_fast_all(xyz, corners)
+    # TODO maybe implement this for faster code
     
-    # test if there is at least one point in the box
-    # (16000, 100, 3 + C)
-    # mask: (16000, 100)
-    
-    # mask: (100, 16000)
-    
-    # xyz_feat: (100, 16000, 3 + C)
-    # xyz_feat: (3 + C, 16000, 100)
-    
-    # (100, #points, 3 + C)
-    
-    # (100, 512, 3 + C)
-    
-    # (pred, xyz_feat) -> (100, 16000, 3 + C)
-    
-    # (100, 512, 3 + C)
-    mask_transposed = np.transpose(mask) #(100, 16000)
-    
-    
-    non_empty_boxes = np.any(mask_transposed, axis=1) #(100,)
-    count_number_of_points_per_box = np.sum(mask_transposed, axis=1) #(100,)
-    larger_than_512_mask = count_number_of_points_per_box > 512 #(100,)
-    smaller_than_512_mask = count_number_of_points_per_box < 512 #(100,)
-    
-    # reperat xyz_feat for every box
-    xyz_feat_repeated = np.tile(xyz_feat, (pred.shape[0], 1, 1)) #(100, 16000, 3 + C)
-    print("xyz_feat_repeated.shape: ", xyz_feat_repeated.shape)
+    #xyz_feat = np.concatenate((xyz, feat), axis=1) #(16000, 3 + C)
 
-    # apply non_empty_boxes mask to xyz_feat_repeated to remove all boxes without points
-    xyz_feat_filtered = xyz_feat_repeated[non_empty_boxes, :, :] 
-    pred_filter = pred[non_empty_boxes, :] #(100, 7)
-    print("pred_filter.shape: ", pred_filter.shape)
-    print("non_empty_boxes.shape: ", non_empty_boxes.shape)
+    #mask_transposed = np.transpose(mask) #(100, 16000)
     
-    # apply larger_than_512_mask to xyz_feat_filtered to get all boxes with more than 512 points
-    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered[larger_than_512_mask, :, :]
-    pred_filtered_larger_than_512 = pred_filter[larger_than_512_mask, :]
+    non_empty_boxes = np.any(mask, axis=1) #(100,)
     
-    # randomly sample 512 points from every box (dim=0) of xyz_feat_filtered_larger_than_512 and put it in xyz_feat_filtered_larger_than_512 (dim=1,2)
-    
-    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered_larger_than_512[:, ]
-    
-    # apply smaller_than_512_mask to xyz_feat_filtered to get all boxes with less than 512 points
-    xyz_feat_filtered_smaller_than_512 = xyz_feat_filtered[smaller_than_512_mask, :, :]
-    pred_filtered_smaller_than_512 = pred_filter[smaller_than_512_mask, :]
-    
-    
-    
-    
+    pred_filtered = pred[non_empty_boxes] #(100, 7)
 
-    
-    return pred_filter,0,0
+    return pred_filtered,0,0
 
 def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
     number_of_boxes = corners.shape[0]
-    number_of_points = xyz.shape[0]
     
     # concatenate the xyz coordinates and the features
     xyz_feat = np.concatenate((xyz, feat), axis=1)
@@ -298,32 +217,11 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
     points_per_box = []
     features_per_box = []
     pred_filtered = []
-    for i in range(number_of_boxes):
-        points_and_features = []
-        '''for j in range(number_of_points):
-            # test if the point is in the box
-            if point_in_box(xyz[j], corners[i], verbose=verbose):
-                # if the point is in the box, add it to the list of points and features
-                points_and_features.append((xyz[j], feat[j]))
-                if(verbose):
-                    print("point in box")
-        '''           
-        mask = point_in_box_all(xyz, corners[i], verbose=verbose)
+
+    for i in range(number_of_boxes): 
+        #mask = point_in_box_all_points(xyz, corners[i], verbose=verbose)
+        mask = inside_test_fast(xyz, corners[i])
         xyz_feat_filtered = xyz_feat[mask]
-                
-        '''# test if there is at least one point in the box
-        if len(points_and_features) == 0:
-            continue
-        
-        # if there are more than 512 points, randomly sample until 512
-        if len(points_and_features) > 512:
-            points_and_features = random.sample(points_and_features, 512)
-        
-        # if there are less than 512 points, randomly repeat points until 512
-        else:
-            while len(points_and_features) < 512:
-                points_and_features.append(random.choice(points_and_features))
-        '''
         
         # test if there is at least one point in the box
         if xyz_feat_filtered.shape[0] == 0:
@@ -346,7 +244,6 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
             
             
         # add the points and features to the list of points and features
-        #points, features = zip(*points_and_features)
         points = xyz_feat_filtered[:,0:4]
         features = xyz_feat_filtered[:,4:]
         
@@ -360,7 +257,7 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
     features_per_box = np.array(features_per_box)
             
     return pred_filtered, points_per_box, features_per_box
-    
+
 
 def roi_pool(pred, xyz, feat, config, verbose=False):
     '''
@@ -395,17 +292,11 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     
     # get the corners of the enlarged bounding boxes
     enlarged_pred_corners = label2corners(enlarged_pred) # ca 30 ms
-    test = label2corners(pred)
     
-    if(verbose):
-        print("enlarged_pred_corners:")
-        print(enlarged_pred_corners)
-    
-    # get the points in the enlarged bounding boxes TODO: do we need to change the xyz coordinates to the camera coordinate system?
+    # get the points in the enlarged bounding boxes
     pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
-    #_,_,_ = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
-    
-    print("pred_filtered.shape: ", pred_filtered.shape)
+    #pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
+
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
 
 

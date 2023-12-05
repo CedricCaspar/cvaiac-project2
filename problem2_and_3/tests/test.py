@@ -68,12 +68,17 @@ class CheckTest():
 		# Load recordings of first data point
 		recorded_valid_pred = np.load(os.path.join(self.recordings_dir, 'task2_valid_pred.npy'))
 		# ROI pool for first data point
-		print("recorded_valid_pred.shape", recorded_valid_pred.shape)
+		#print("recorded_valid_pred.shape", recorded_valid_pred.shape)
 		recorded_duration = np.load(os.path.join(self.recordings_dir, 'task2_duration.npy'))
+		#TODO: ask if get_data should be inside of timer
+		pred=self.ds.get_data(task2_idx, 'detections')
+		xyz=self.ds.get_data(task2_idx, 'xyz')
+		feat=self.ds.get_data(task2_idx, 'features')
+		#config=self.config['data']
 		start = timer()
-		valid_pred, _, _ = roi_pool(pred=self.ds.get_data(task2_idx, 'detections'),
-									xyz=self.ds.get_data(task2_idx, 'xyz'),
-									feat=self.ds.get_data(task2_idx, 'features'),
+		valid_pred, _, _ = roi_pool(pred,
+									xyz,
+									feat,
 									config=self.config['data'])
 		#file = open(args.recordings_dir + "/frame0", 'wb')
 		#pickle.dump((self.ds.get_data(task2_idx, 'detections'), self.ds.get_data(task2_idx, 'xyz'), self.ds.get_data(task2_idx, 'features'), self.config['data']), file=file)
