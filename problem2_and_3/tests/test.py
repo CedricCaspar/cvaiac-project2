@@ -3,6 +3,7 @@
 # For further questions contact Ozan Unal, ozan.unal@vision.ee.ethz.ch
 
 import os, sys, argparse
+import pickle
 import pathlib
 import psutil
 import yaml
@@ -74,6 +75,9 @@ class CheckTest():
 									xyz=self.ds.get_data(task2_idx, 'xyz'),
 									feat=self.ds.get_data(task2_idx, 'features'),
 									config=self.config['data'])
+		#file = open(args.recordings_dir + "/frame0", 'wb')
+		#pickle.dump((self.ds.get_data(task2_idx, 'detections'), self.ds.get_data(task2_idx, 'xyz'), self.ds.get_data(task2_idx, 'features'), self.config['data']), file=file)
+		#file.close()
 		duration = timer() - start
 		if not warmup:
 			print('duration [ms]:  {:.1f} (target: {:.1f} on CPU only bender[59-70])'.format(duration*1000, recorded_duration*1000))

@@ -13,8 +13,8 @@ def label2corners(label):
     corners = []
     N = len(label)
 
-    n_cos = np.cos(label[:, 6])
-    n_sin = np.sin(label[:, 6])
+    n_cos = np.cos(-label[:, 6])
+    n_sin = np.sin(-label[:, 6])
     rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
     dimensions = np.array([label[:, 5], np.zeros(N), np.zeros(N), np.zeros(N), -label[:, 3], np.zeros(N), np.zeros(N), np.zeros(N), label[:, 4]]).T.reshape(N, 3, 3)
 

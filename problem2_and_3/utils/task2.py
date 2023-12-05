@@ -146,7 +146,6 @@ def get_points_and_features_in_box_basecase(pred, corners, xyz, feat, verbose=Fa
                 
         # test if there is at least one point in the box
         if len(points_and_features) == 0:
-            print("No points in box")
             continue
         
         # if there are more than 512 points, randomly sample until 512
@@ -160,139 +159,6 @@ def get_points_and_features_in_box_basecase(pred, corners, xyz, feat, verbose=Fa
         
         # add the points and features to the list of points and features
         points, features = zip(*points_and_features)
-        points_per_box.append(points)
-        features_per_box.append(features)
-        pred_filtered.append(pred[i])
-
-    # convert the lists to numpy arrays
-    pred_filtered = np.array(pred_filtered)
-    points_per_box = np.array(points_per_box)
-    features_per_box = np.array(features_per_box)
-            
-    return pred_filtered, points_per_box, features_per_box
-
-
-def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
-    mask = points_in_box_all_all(xyz, corners, verbose=verbose)
-    # pred: (100, 7)
-    xyz_feat = np.concatenate((xyz, feat), axis=1) #(16000, 3 + C)
-    
-    # test if there is at least one point in the box
-    # (16000, 100, 3 + C)
-    # mask: (16000, 100)
-    
-    # mask: (100, 16000)
-    
-    # xyz_feat: (100, 16000, 3 + C)
-    # xyz_feat: (3 + C, 16000, 100)
-    
-    # (100, #points, 3 + C)
-    
-    # (100, 512, 3 + C)
-    
-    # (pred, xyz_feat) -> (100, 16000, 3 + C)
-    
-    # (100, 512, 3 + C)
-    mask_transposed = np.transpose(mask) #(100, 16000)
-    
-    
-    non_empty_boxes = np.any(mask_transposed, axis=1) #(100,)
-    count_number_of_points_per_box = np.sum(mask_transposed, axis=1) #(100,)
-    larger_than_512_mask = count_number_of_points_per_box > 512 #(100,)
-    smaller_than_512_mask = count_number_of_points_per_box < 512 #(100,)
-    
-    # reperat xyz_feat for every box
-    xyz_feat_repeated = np.tile(xyz_feat, (pred.shape[0], 1, 1)) #(100, 16000, 3 + C)
-    print("xyz_feat_repeated.shape: ", xyz_feat_repeated.shape)
-
-    # apply non_empty_boxes mask to xyz_feat_repeated to remove all boxes without points
-    xyz_feat_filtered = xyz_feat_repeated[non_empty_boxes, :, :] 
-    pred_filter = pred[non_empty_boxes, :] #(100, 7)
-    print("pred_filter.shape: ", pred_filter.shape)
-    print("non_empty_boxes.shape: ", non_empty_boxes.shape)
-    
-    # apply larger_than_512_mask to xyz_feat_filtered to get all boxes with more than 512 points
-    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered[larger_than_512_mask, :, :]
-    pred_filtered_larger_than_512 = pred_filter[larger_than_512_mask, :]
-    
-    # randomly sample 512 points from every box (dim=0) of xyz_feat_filtered_larger_than_512 and put it in xyz_feat_filtered_larger_than_512 (dim=1,2)
-    
-    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered_larger_than_512[:, ]
-    
-    # apply smaller_than_512_mask to xyz_feat_filtered to get all boxes with less than 512 points
-    xyz_feat_filtered_smaller_than_512 = xyz_feat_filtered[smaller_than_512_mask, :, :]
-    pred_filtered_smaller_than_512 = pred_filter[smaller_than_512_mask, :]
-    
-    
-    
-    
-
-    
-    return pred_filter,0,0
-
-def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
-    number_of_boxes = corners.shape[0]
-    number_of_points = xyz.shape[0]
-    
-    # concatenate the xyz coordinates and the features
-    xyz_feat = np.concatenate((xyz, feat), axis=1)
-    
-    # test for every xyz point if it is in the box
-    points_per_box = []
-    features_per_box = []
-    pred_filtered = []
-    for i in range(number_of_boxes):
-        points_and_features = []
-        '''for j in range(number_of_points):
-            # test if the point is in the box
-            if point_in_box(xyz[j], corners[i], verbose=verbose):
-                # if the point is in the box, add it to the list of points and features
-                points_and_features.append((xyz[j], feat[j]))
-                if(verbose):
-                    print("point in box")
-        '''           
-        mask = point_in_box_all(xyz, corners[i], verbose=verbose)
-        xyz_feat_filtered = xyz_feat[mask]
-                
-        '''# test if there is at least one point in the box
-        if len(points_and_features) == 0:
-            continue
-        
-        # if there are more than 512 points, randomly sample until 512
-        if len(points_and_features) > 512:
-            points_and_features = random.sample(points_and_features, 512)
-        
-        # if there are less than 512 points, randomly repeat points until 512
-        else:
-            while len(points_and_features) < 512:
-                points_and_features.append(random.choice(points_and_features))
-        '''
-        
-        # test if there is at least one point in the box
-        if xyz_feat_filtered.shape[0] == 0:
-            continue
-        
-        # if there are more than 512 points, randomly sample until 512
-        if xyz_feat_filtered.shape[0] > 512:
-            xyz_feat_filtered = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], 512, replace=False)]
-            
-        # if there are less than 512 points, randomly repeat points until 512
-        if xyz_feat_filtered.shape[0] < 512:
-            # Calculate the number of points needed to reach 512
-            points_needed = 512 - xyz_feat_filtered.shape[0]
-
-            # Randomly sample a subset of the original array
-            random_subset = np.random.choice(xyz_feat_filtered.shape[0], size=points_needed, replace=True)
-
-            # Concatenate the original array with the randomly sampled subset
-            xyz_feat_filtered = np.concatenate((xyz_feat_filtered, xyz_feat_filtered[random_subset]), axis=0)
-            
-            
-        # add the points and features to the list of points and features
-        #points, features = zip(*points_and_features)
-        points = xyz_feat_filtered[:,0:4]
-        features = xyz_feat_filtered[:,4:]
-        
         points_per_box.append(points)
         features_per_box.append(features)
         pred_filtered.append(pred[i])
@@ -347,7 +213,6 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_basecase(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
     #_,_,_ = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
     
-    print("pred_filtered.shape: ", pred_filtered.shape)
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
 
 
