@@ -11,42 +11,29 @@ def label2corners(label):
         corners (N,8,3) corner coordinates in the rectified reference frame
     '''
     corners = []
+    N = len(label)
 
-    for row in label:
-        location = np.array(row[0:3])
-        height, width, length = row[3:6]
-        rot_y = row[6]
+    n_cos = np.cos(label[:, 6])
+    n_sin = np.sin(label[:, 6])
+    rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
+    dimensions = np.array([label[:, 5], np.zeros(N), np.zeros(N), np.zeros(N), -label[:, 3], np.zeros(N), np.zeros(N), np.zeros(N), label[:, 4]]).T.reshape(N, 3, 3)
 
-        R_y = np.matrix([
-            [np.cos(rot_y), 0, np.sin(rot_y)],
-            [0, 1, 0],
-            [-np.sin(rot_y), 0, np.cos(rot_y)]
-        ])
-        
-        dimensions = np.matrix([[length, 0, 0], [0, -height, 0], [0, 0, width]])
-        
-        # rotate around y axis
-        dimensions = np.dot(dimensions, R_y)
-        
-        # compute the corners of the bounding box in cam0 coordinates
-        # lower 4 points
-        p0 = location + dimensions[0]/2 + dimensions[2]/2
-        p1 = location + dimensions[0]/2 - dimensions[2]/2
-        p2 = location - dimensions[0]/2 - dimensions[2]/2
-        p3 = location - dimensions[0]/2 + dimensions[2]/2
-        
-        # upper 4 points
-        p4 = location + dimensions[0]/2 + dimensions[1] + dimensions[2]/2
-        p5 = location + dimensions[0]/2 + dimensions[1] - dimensions[2]/2
-        p6 = location - dimensions[0]/2 + dimensions[1] - dimensions[2]/2
-        p7 = location - dimensions[0]/2 + dimensions[1] + dimensions[2]/2
-        
-        points = np.array([p0, p1, p2, p3, p4, p5, p6, p7])
-        
-        points = points.reshape((-1,3))
-        corners.append(points)
-    corners = np.array(corners)
-    return corners
+    rot_dimensions = np.einsum('nij,nkj->nik',dimensions, rot_y)
+
+    half_dim = rot_dimensions / 2
+
+    p0 = label[:, 0:3] + half_dim[:, 0] + half_dim[:, 2]
+    p1 = label[:, 0:3] + half_dim[:, 0] - half_dim[:, 2]
+    p2 = label[:, 0:3] - half_dim[:, 0] - half_dim[:, 2]
+    p3 = label[:, 0:3] - half_dim[:, 0] + half_dim[:, 2]
+
+    p4 = label[:, 0:3] + half_dim[:, 0] + half_dim[:, 2] + rot_dimensions[:, 1]
+    p5 = label[:, 0:3] + half_dim[:, 0] - half_dim[:, 2] + rot_dimensions[:, 1]
+    p6 = label[:, 0:3] - half_dim[:, 0] - half_dim[:, 2] + rot_dimensions[:, 1]
+    p7 = label[:, 0:3] - half_dim[:, 0] + half_dim[:, 2] + rot_dimensions[:, 1]
+
+    res = np.stack((p0, p1, p2, p3, p4, p5, p6, p7), axis=1)
+    return res
 
 def get_iou(pred, target, verbose=False):
     '''
@@ -150,13 +137,13 @@ if __name__ == '__main__':
     print("!Tests run manually!")
     # (N,7) 3D bounding box with (x,y,z,h,w,l,ry)
 
-    gt=np.array([[0,5,0,10,1,1,0], [0,0,0,10,1,1,0]])
-    pred=np.array([[0,0,0,10,1,1,0], [0,0,0,10,1,1,np.pi/2], [0,0,0,10,1,1,np.pi/3]])
+    gt=np.array([[0,0,0,10,1,1,np.pi/4], [0,0,0,10,1,1,np.pi/5]])
+    pred=np.array([[0,0,0,10,1,1,np.pi/3]])
     
     #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
     #pred = np.array([[0,0,0,1,1,1,0]])
     
-    #print(get_iou(pred=pred, target=gt, verbose=True))
-    print(compute_recall(pred=pred, target=gt, threshold=0.5))
+    print(get_iou(pred=pred, target=gt, verbose=True))
+    #print(compute_recall(pred=pred, target=gt, threshold=0.5))
 
    
