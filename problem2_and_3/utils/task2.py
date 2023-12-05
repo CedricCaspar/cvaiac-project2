@@ -128,6 +128,7 @@ def points_in_box_all_all(points, corners_array, verbose=False):
 
 def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
     mask = points_in_box_all_all(xyz, corners, verbose=verbose)
+    # pred: (100, 7)
     xyz_feat = np.concatenate((xyz, feat), axis=1) #(16000, 3 + C)
     
     # test if there is at least one point in the box
@@ -151,18 +152,34 @@ def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
     
     non_empty_boxes = np.any(mask_transposed, axis=1) #(100,)
     count_number_of_points_per_box = np.sum(mask_transposed, axis=1) #(100,)
+    larger_than_512_mask = count_number_of_points_per_box > 512 #(100,)
+    smaller_than_512_mask = count_number_of_points_per_box < 512 #(100,)
     
+    # reperat xyz_feat for every box
+    xyz_feat_repeated = np.tile(xyz_feat, (pred.shape[0], 1, 1)) #(100, 16000, 3 + C)
+    print("xyz_feat_repeated.shape: ", xyz_feat_repeated.shape)
+
+    # apply non_empty_boxes mask to xyz_feat_repeated to remove all boxes without points
+    xyz_feat_filtered = xyz_feat_repeated[non_empty_boxes, :, :] 
     pred_filter = pred[non_empty_boxes, :] #(100, 7)
     print("pred_filter.shape: ", pred_filter.shape)
     print("non_empty_boxes.shape: ", non_empty_boxes.shape)
-    # reperat xyz_feat for every box
-    xyz_feat_repeated = np.tile(xyz_feat, (pred.shape[0], 1, 1)) #(100, 16000, 3 + C)
+    
+    # apply larger_than_512_mask to xyz_feat_filtered to get all boxes with more than 512 points
+    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered[larger_than_512_mask, :, :]
+    pred_filtered_larger_than_512 = pred_filter[larger_than_512_mask, :]
+    
+    # randomly sample 512 points from every box (dim=0) of xyz_feat_filtered_larger_than_512 and put it in xyz_feat_filtered_larger_than_512 (dim=1,2)
+    
+    xyz_feat_filtered_larger_than_512 = xyz_feat_filtered_larger_than_512[:, ]
+    
+    # apply smaller_than_512_mask to xyz_feat_filtered to get all boxes with less than 512 points
+    xyz_feat_filtered_smaller_than_512 = xyz_feat_filtered[smaller_than_512_mask, :, :]
+    pred_filtered_smaller_than_512 = pred_filter[smaller_than_512_mask, :]
     
     
-    print("xyz_feat_repeated.shape: ", xyz_feat_repeated.shape)
-
-    # filter xyz_feat_repeated
-    xyz_feat_filtered = xyz_feat_repeated[non_empty_boxes, :, :] 
+    
+    
 
     
     return pred_filter,0,0
@@ -282,7 +299,9 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     
     # get the points in the enlarged bounding boxes TODO: do we need to change the xyz coordinates to the camera coordinate system?
     pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
-    _,_,_ = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
+    #_,_,_ = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
+    
+    print("pred_filtered.shape: ", pred_filtered.shape)
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
 
 
