@@ -10,7 +10,6 @@ def label2corners(label):
     output
         corners (N,8,3) corner coordinates in the rectified reference frame
     '''
-    corners = []
     N = len(label)
 
     n_cos = np.cos(-label[:, 6])
