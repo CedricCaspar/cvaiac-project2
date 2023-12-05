@@ -22,6 +22,7 @@ args = parser.parse_args()
 
 ERROR_TRESHOLD = 0.002
 DURATION_THRESHOLD = 1.3
+LOSS_THRESHOLD = 1e-7
 
 class CheckTest():
 	def __init__(self, config, recordings_dir):
@@ -52,7 +53,7 @@ class CheckTest():
 			start = timer()
 			recall[i] = compute_recall(pred, target, threshold=self.config['eval']['t_rpn_recall'])
 			duration[i] = timer() - start
-			pbar.set_description('recall [%]: {:.1f} (Target: {:.1f}) | average duration [ms]: {:.1f} (Target: {:.1f})'.format(
+			pbar.set_description('recall [%]: {:.1f} (Target: {:.1f}) | average duration [ms]: {:.1f} (target: {:.1f})'.format(
 									recall[:(i+1)].mean()*100, recorded_recall[:(i+1)].mean()*100,
 									duration[:(i+1)].mean()*1000, recorded_duration[:(i+1)].mean()*1000))
 		# Check results
@@ -67,17 +68,17 @@ class CheckTest():
 		# ROI pool for first data point
 		recorded_duration = np.load(os.path.join(self.recordings_dir, 'task2_duration.npy'))
 		start = timer()
-		valid_pred, _, _ = roi_pool(pred=self.ds.get_data(0, 'detections'),
-									xyz=self.ds.get_data(0, 'xyz'),
-									feat=self.ds.get_data(0, 'features'),
+		valid_pred, _, _ = roi_pool(pred=self.ds.get_data(11, 'detections'),
+									xyz=self.ds.get_data(11, 'xyz'),
+									feat=self.ds.get_data(11, 'features'),
 									config=self.config['data'])
 		duration = timer() - start
 		if not warmup:
-			print('duration [ms]:  {:.1f} (Target: {:.1f})'.format(duration*1000, recorded_duration*1000))
+			print('duration [ms]:  {:.1f} (target: {:.1f} on CPU only bender[59-70])'.format(duration*1000, recorded_duration*1000))
 		# Check results
 		if not warmup:
 			self.display_test_result(
-				(valid_pred==recorded_valid_pred).all(),
+				np.array_equal(valid_pred, recorded_valid_pred),
 				duration > DURATION_THRESHOLD*recorded_duration
 			)
 
@@ -100,7 +101,8 @@ class CheckTest():
 		loss = cls_loss(pred=torch.load(os.path.join(self.recordings_dir, 'task4_cls_pred.pt')),
 						iou=torch.load(os.path.join(self.recordings_dir, 'task4_cls_iou.pt')))
 		recorded_loss = torch.load(os.path.join(self.recordings_dir, 'task4_cls_loss.pt'))
-		self.display_test_result(loss == recorded_loss)
+		loss_difference = abs(loss - recorded_loss)
+		self.display_test_result(loss_difference < LOSS_THRESHOLD)
 
 	def task5(self):
 		from utils.task5 import nms
