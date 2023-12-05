@@ -126,6 +126,52 @@ def points_in_box_all_all(points, corners_array, verbose=False):
     #print("uv_mask.shape: ", uv_mask.shape)
     return complete_mask
 
+def get_points_and_features_in_box_basecase(pred, corners, xyz, feat, verbose=False):
+    number_of_boxes = corners.shape[0]
+    number_of_points = xyz.shape[0]
+    
+    # test for every xyz point if it is in the box
+    points_per_box = []
+    features_per_box = []
+    pred_filtered = []
+    for i in range(number_of_boxes):
+        points_and_features = []
+        for j in range(number_of_points):
+            # test if the point is in the box
+            if point_in_box(xyz[j], corners[i], verbose=verbose):
+                # if the point is in the box, add it to the list of points and features
+                points_and_features.append((xyz[j], feat[j]))
+                if(verbose):
+                    print("point in box")
+                
+        # test if there is at least one point in the box
+        if len(points_and_features) == 0:
+            print("No points in box")
+            continue
+        
+        # if there are more than 512 points, randomly sample until 512
+        if len(points_and_features) > 512:
+            points_and_features = random.sample(points_and_features, 512)
+        
+        # if there are less than 512 points, randomly repeat points until 512
+        else:
+            while len(points_and_features) < 512:
+                points_and_features.append(random.choice(points_and_features))
+        
+        # add the points and features to the list of points and features
+        points, features = zip(*points_and_features)
+        points_per_box.append(points)
+        features_per_box.append(features)
+        pred_filtered.append(pred[i])
+
+    # convert the lists to numpy arrays
+    pred_filtered = np.array(pred_filtered)
+    points_per_box = np.array(points_per_box)
+    features_per_box = np.array(features_per_box)
+            
+    return pred_filtered, points_per_box, features_per_box
+
+
 def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
     mask = points_in_box_all_all(xyz, corners, verbose=verbose)
     # pred: (100, 7)
@@ -298,7 +344,7 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
         print(enlarged_pred_corners)
     
     # get the points in the enlarged bounding boxes TODO: do we need to change the xyz coordinates to the camera coordinate system?
-    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
+    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_basecase(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
     #_,_,_ = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
     
     print("pred_filtered.shape: ", pred_filtered.shape)

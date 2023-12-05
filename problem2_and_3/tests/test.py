@@ -23,6 +23,7 @@ args = parser.parse_args()
 ERROR_TRESHOLD = 0.002
 DURATION_THRESHOLD = 1.3
 LOSS_THRESHOLD = 1e-7
+task2_idx = 266
 
 class CheckTest():
 	def __init__(self, config, recordings_dir):
@@ -66,11 +67,12 @@ class CheckTest():
 		# Load recordings of first data point
 		recorded_valid_pred = np.load(os.path.join(self.recordings_dir, 'task2_valid_pred.npy'))
 		# ROI pool for first data point
+		print("recorded_valid_pred.shape", recorded_valid_pred.shape)
 		recorded_duration = np.load(os.path.join(self.recordings_dir, 'task2_duration.npy'))
 		start = timer()
-		valid_pred, _, _ = roi_pool(pred=self.ds.get_data(11, 'detections'),
-									xyz=self.ds.get_data(11, 'xyz'),
-									feat=self.ds.get_data(11, 'features'),
+		valid_pred, _, _ = roi_pool(pred=self.ds.get_data(task2_idx, 'detections'),
+									xyz=self.ds.get_data(task2_idx, 'xyz'),
+									feat=self.ds.get_data(task2_idx, 'features'),
 									config=self.config['data'])
 		duration = timer() - start
 		if not warmup:
