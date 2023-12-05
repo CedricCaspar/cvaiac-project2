@@ -244,8 +244,8 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
             
             
         # add the points and features to the list of points and features
-        points = xyz_feat_filtered[:,0:4]
-        features = xyz_feat_filtered[:,4:]
+        points = xyz_feat_filtered[:, :3]
+        features = xyz_feat_filtered[:, 3:]
         
         points_per_box.append(points)
         features_per_box.append(features)
