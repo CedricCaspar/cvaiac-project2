@@ -2,6 +2,20 @@ import numpy as np
 
 from task1 import get_iou
 
+
+def random_sample(source, size):
+    #TODO handle 1d array
+    if source == size:
+        return np.arange(source)
+    elif source > size:
+        return np.random.choice(source, size=size, replace=False)
+    else:
+        return np.concatenate([np.arange(source),np.random.choice(source, size=size-source, replace=True)])
+
+    # source either 1d array or int
+
+    #  np.random.choice(fg_num_elements, size=num_proposals, replace=True)
+
 def sample_proposals(pred, target, xyz, feat, config, train=False):
     '''
     Task 3
