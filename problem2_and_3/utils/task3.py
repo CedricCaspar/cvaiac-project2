@@ -3,18 +3,22 @@ import numpy as np
 from task1 import get_iou
 
 
-def random_sample(source, size):
-    #TODO handle 1d array
+def random_sample_int(source, size):
     if source == size:
         return np.arange(source)
     elif source > size:
         return np.random.choice(source, size=size, replace=False)
     else:
         return np.concatenate([np.arange(source),np.random.choice(source, size=size-source, replace=True)])
-
-    # source either 1d array or int
-
-    #  np.random.choice(fg_num_elements, size=num_proposals, replace=True)
+    
+def random_sample_array(source, size):
+    num_elements = len(source)
+    if num_elements == size:
+        return source
+    elif num_elements > size:
+        return np.random.choice(num_elements, size=size, replace=False)
+    else:
+        return np.concatenate([source,np.random.choice(num_elements, size=size-num_elements, replace=True)])
 
 def sample_proposals(pred, target, xyz, feat, config, train=False):
     '''
@@ -108,10 +112,10 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
             chosen_fg_indices = np.array()
             if l_bg_num_elements == 0:
-                chosen_bg_indices = np.random.choice(u_bg_num_elmenets, size=num_proposals, replace=True) #LUCA: I think replace should only be True if u_bg_num_elements < 32
+                chosen_bg_indices = random_sample_int(u_bg_num_elmenets, size=num_proposals) #np.random.choice(u_bg_num_elmenets, size=num_proposals, replace=True) #LUCA: I think replace should only be True if u_bg_num_elements < 32
                                                                                                           # If u_bg_num_elements > 32 we should set replace=False, because we don't want to sample the same element twice?
             elif u_bg_num_elmenets == 0:
-                chosen_bg_indices = np.random.choice(l_bg_num_elements, size=num_proposals, replace=True) #LUCA: I think replace should only be True if l_bg_num_elements < 32
+                chosen_bg_indices = random_sample_int(l_bg_num_elements, size=num_proposals) #np.random.choice(l_bg_num_elements, size=num_proposals, replace=True) #LUCA: I think replace should only be True if l_bg_num_elements < 32
                                                                                                             # If l_bg_num_elements > 32 we should set replace=False, because we don't want to sample the same element twice?
             else:
                 hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
@@ -119,9 +123,9 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
                 # LUCA: I think here we need to make another distinction, if there are less than 32 easy or hard samples?
                 #LUCA: Also I am not sure if np.random.choice can be applied to a mask? 
                 #LUCA: I think we need to do replace=True if there are less than 32 easy samples and replace=False if there are more than 32 easy samples
-                chosen_bg_indices_low = np.random.choice(lower_bg_mask, size=easy_samples, replace=True)
+                chosen_bg_indices_low = random_sample_array(lower_bg_mask, size=easy_samples) #np.random.choice(lower_bg_mask, size=easy_samples, replace=True)
                 #LUCA: I think we need to do replace=True if there are less than 32 hard samples and replace=False if there are more than 32 hard samples
-                chosen_bg_indices_high = np.random.choice(upper_bg_mask, size=hard_samples, replace=True)
+                chosen_bg_indices_high = random_sample_array(upper_bg_mask, size=hard_samples) #np.random.choice(upper_bg_mask, size=hard_samples, replace=True)
                 chosen_bg_indices = np.concatenate([chosen_bg_indices_high,chosen_bg_indices_low])
                 
 
@@ -130,20 +134,20 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
             #    The remaining 32 will then be background samples
             if fg_num_elements > num_proposals//2:
-                chosen_fg_indices = np.random.choice(fg_num_elements, size=num_proposals//2, replace=True)
+                chosen_fg_indices = random_sample_int(fg_num_elements, size=num_proposals//2) # np.random.choice(fg_num_elements, size=num_proposals//2, replace=True)
                 #LUCA: I think here we need another distinction, and dependding if bg_total_num_elements < 32 or not we need to set replace=True or False
-                chosen_bg_indices = np.random.choice(bg_total_num_elments, size=num_proposals//2, replace=True)
+                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals//2) #np.random.choice(bg_total_num_elments, size=num_proposals//2, replace=True)
 
             # - (3-2) if there are less than 32 foreground samples, all foreground samples should be taken, 
             #     and the remaining should be sampled from the background proposals such that a total of 64 are sampled per scene.
             elif fg_num_elements < num_proposals//2:
                 chosen_fg_indices = np.arange(fg_num_elements)
                 #LUCA: I think here we need another distinction, and dependding if bg_total_num_elements < 32 or not we need to set replace=True or False
-                chosen_bg_indices = np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
+                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals-fg_num_elements) #np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
             else: #LUCA: I think we can combine this with the elif directly above and set it to <=? (ALSO here replace=True and repalce=False has an issue
                 # There exactly 32 foreground samples
                 chosen_fg_indices = np.arange(num_proposals//2)
-                chosen_bg_indices = np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
+                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals-fg_num_elements) # np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
 
         # TODO WAT?!?!?!?
         # When matching ground truth to proposal, if a proposal is considered positive due
