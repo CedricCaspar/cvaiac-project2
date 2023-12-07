@@ -1,7 +1,35 @@
 import numpy as np
-from .task1 import label2corners
+#from .task1 import label2corners
 import random
 
+
+def label2corners(label):
+    '''
+    copied label2corners from task1.py in here such that no import is needed
+    '''
+    N = len(label)
+
+    n_cos = np.cos(-label[:, 6])
+    n_sin = np.sin(-label[:, 6])
+    rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
+    dimensions = np.array([label[:, 5], np.zeros(N), np.zeros(N), np.zeros(N), -label[:, 3], np.zeros(N), np.zeros(N), np.zeros(N), label[:, 4]]).T.reshape(N, 3, 3)
+
+    rot_dimensions = np.einsum('nij,nkj->nik',dimensions, rot_y)
+
+    half_dim = rot_dimensions / 2
+
+    p0 = label[:, 0:3] + half_dim[:, 0] + half_dim[:, 2]
+    p1 = label[:, 0:3] + half_dim[:, 0] - half_dim[:, 2]
+    p2 = label[:, 0:3] - half_dim[:, 0] - half_dim[:, 2]
+    p3 = label[:, 0:3] - half_dim[:, 0] + half_dim[:, 2]
+
+    p4 = label[:, 0:3] + half_dim[:, 0] + half_dim[:, 2] + rot_dimensions[:, 1]
+    p5 = label[:, 0:3] + half_dim[:, 0] - half_dim[:, 2] + rot_dimensions[:, 1]
+    p6 = label[:, 0:3] - half_dim[:, 0] - half_dim[:, 2] + rot_dimensions[:, 1]
+    p7 = label[:, 0:3] - half_dim[:, 0] + half_dim[:, 2] + rot_dimensions[:, 1]
+
+    res = np.stack((p0, p1, p2, p3, p4, p5, p6, p7), axis=1)
+    return res
 
 def enlarge_box(pred, delta=1.0):
     #copy to not change the original
@@ -207,17 +235,24 @@ def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
 
     return pred_filtered,0,0
 
-def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
+def get_points_and_features_in_box(pred, corners, xyz, feat, max_points ,verbose=False):
     number_of_boxes = corners.shape[0]
     
     # concatenate the xyz coordinates and the features
     xyz_feat = np.concatenate((xyz, feat), axis=1)
     
     # test for every xyz point if it is in the box
+    #points_per_box = np.zeros((number_of_boxes, 512, 3))
+    #features_per_box = np.zeros((number_of_boxes, 512, feat.shape[1]))
+    #pred_filtered = np.zeros((number_of_boxes, 7))
+    
     points_per_box = []
     features_per_box = []
     pred_filtered = []
-
+    #xyz_feat_final = np.zeros((512, 3 + feat.shape[1]))
+    #xyz_feat_list = []
+    
+    #indices_no_points = []
     for i in range(number_of_boxes): 
         #mask = point_in_box_all_points(xyz, corners[i], verbose=verbose)
         mask = inside_test_fast(xyz, corners[i])
@@ -225,36 +260,57 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, verbose=False):
         
         # test if there is at least one point in the box
         if xyz_feat_filtered.shape[0] == 0:
+            #indices_no_points.append(i)
             continue
         
         # if there are more than 512 points, randomly sample until 512
-        if xyz_feat_filtered.shape[0] > 512:
-            xyz_feat_filtered = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], 512, replace=False)]
+        if xyz_feat_filtered.shape[0] > max_points:
+            xyz_feat_filtered = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], max_points, replace=False)]
+            #xyz_feat_final = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], 512, replace=False)]
             
         # if there are less than 512 points, randomly repeat points until 512
-        if xyz_feat_filtered.shape[0] < 512:
+        if xyz_feat_filtered.shape[0] < max_points:
             # Calculate the number of points needed to reach 512
-            points_needed = 512 - xyz_feat_filtered.shape[0]
+            points_needed = max_points - xyz_feat_filtered.shape[0]
 
             # Randomly sample a subset of the original array
             random_subset = np.random.choice(xyz_feat_filtered.shape[0], size=points_needed, replace=True)
 
             # Concatenate the original array with the randomly sampled subset
             xyz_feat_filtered = np.concatenate((xyz_feat_filtered, xyz_feat_filtered[random_subset]), axis=0)
+            #xyz_feat_final[:xyz_feat_filtered.shape[0]] = xyz_feat_filtered
+            #xyz_feat_final[xyz_feat_filtered.shape[0]:] = xyz_feat_filtered[random_subset]
             
             
         # add the points and features to the list of points and features
         points = xyz_feat_filtered[:, :3]
         features = xyz_feat_filtered[:, 3:]
+        #points = xyz_feat_final[:, :3]
+        #features = xyz_feat_final[:, 3:]
+        
+        #points_per_box[i] = points
+        #features_per_box[i] = features
+        #pred_filtered[i] = pred[i]
         
         points_per_box.append(points)
         features_per_box.append(features)
         pred_filtered.append(pred[i])
+        #xyz_feat_list.append(xyz_feat_final)
 
     # convert the lists to numpy arrays
     pred_filtered = np.array(pred_filtered)
     points_per_box = np.array(points_per_box)
     features_per_box = np.array(features_per_box)
+    
+    #xyz_feat_final = np.array(xyz_feat_list)
+    
+    #points_per_box = xyz_feat_final[:, :, :3]
+    #features_per_box = xyz_feat_final[:, :, 3:]
+    
+    
+    #points_per_box = np.delete(points_per_box, indices_no_points, axis=0)
+    #features_per_box = np.delete(features_per_box, indices_no_points, axis=0)
+    #pred_filtered = np.delete(pred_filtered, indices_no_points, axis=0)
             
     return pred_filtered, points_per_box, features_per_box
 
@@ -294,7 +350,7 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     enlarged_pred_corners = label2corners(enlarged_pred) # ca 30 ms
     
     # get the points in the enlarged bounding boxes
-    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
+    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, config['max_points'], verbose=verbose)
     #pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
 
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
