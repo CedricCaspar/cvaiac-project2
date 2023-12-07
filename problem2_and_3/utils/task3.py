@@ -62,7 +62,7 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         #  - BG weak
         #  - BG strong
         #  - FG
-        iou_values = iou[np.arange(len(pred)), max_indices]  #FIXME
+        iou_values = iou[np.arange(len(pred)), max_indices]
         lower_bg_mask = iou_values < config['t_bg_hard_lb'] 
         upper_bg_mask = (iou_values < config['t_bg_up']) >= config['t_bg_hard_lb']
         combined_bg_mask = lower_bg_mask | upper_bg_mask
@@ -88,7 +88,20 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # when both exist within the scene (again, can be repeated to pad up to equal samples
             # each, if odd number of samples need to be selected, it should be from the easy sample
             # pool). If only one difficulty class exists, all samples should be of that class.
-            ...
+            #FIXME rename lower to easy & upper to hard in code, to avoid confusion
+
+            chosen_fg_indices = np.array()
+            if l_bg_num_elements == 0:
+                chosen_bg_indices = np.random.choice(u_bg_num_elmenets, size=num_proposals, replace=True)
+            elif u_bg_num_elmenets == 0:
+                chosen_bg_indices = np.random.choice(l_bg_num_elements, size=num_proposals, replace=True)
+            else:
+                hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
+                easy_samples = num_proposals-hard_samples
+                chosen_bg_indices_low = np.random.choice(lower_bg_mask, size=easy_samples, replace=True)
+                chosen_bg_indices_high = np.random.choice(upper_bg_mask, size=hard_samples, replace=True)
+                chosen_bg_indices = np.concatenate([chosen_bg_indices_high,chosen_bg_indices_low])
+                
 
         else:
             # (3) If the scene contains both foreground and background proposal
@@ -125,39 +138,23 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
 
         #--------------- assigned_targets
-        assigned_targets_fg = assigned_targets[fg_mask]
-        assigned_targets_fg = assigned_targets_fg[chosen_fg_indices]
-
-        assigned_targets_bg = assigned_targets[combined_bg_mask]
-        assigned_targets_bg = assigned_targets_bg[chosen_bg_indices]
-
+        assigned_targets_fg = assigned_targets[fg_mask][chosen_fg_indices]
+        assigned_targets_bg = assigned_targets[combined_bg_mask][chosen_bg_indices]
         assigned_targets = np.concatenate([assigned_targets_fg, assigned_targets_bg])
 
         #---------------- assigned_xyz
-        assigned_xyz_fg = assigned_xyz[fg_mask]
-        assigned_xyz_fg = assigned_xyz_fg[chosen_fg_indices]
-
-        assigned_xyz_bg = assigned_xyz[combined_bg_mask]
-        assigned_xyz_bg = assigned_xyz_bg[chosen_bg_indices]
-
+        assigned_xyz_fg = assigned_xyz[fg_mask][chosen_fg_indices]
+        assigned_xyz_bg = assigned_xyz[combined_bg_mask][chosen_bg_indices]
         assigned_xyz = np.concatenate([assigned_xyz_fg, assigned_xyz_bg])
 
         #---------------- assigned_feat
-        assigned_feat_fg = assigned_feat[fg_mask]
-        assigned_feat_fg = assigned_feat_fg[chosen_fg_indices]
-
-        assigned_feat_bg = assigned_feat[combined_bg_mask]
-        assigned_feat_bg = assigned_feat_bg[chosen_bg_indices]
-
+        assigned_feat_fg = assigned_feat[fg_mask][chosen_fg_indices]
+        assigned_feat_bg = assigned_feat[combined_bg_mask][chosen_bg_indices]
         assigned_feat = np.concatenate([assigned_feat_fg, assigned_feat_bg])
 
         #---------------- iou_values
-        iou_values_fg = iou_values[fg_mask]
-        iou_values_fg = iou_values_fg[chosen_fg_indices]
-
-        iou_values_bg = iou_values[combined_bg_mask]
-        iou_values_bg = iou_values_bg[chosen_bg_indices]
-
+        iou_values_fg = iou_values[fg_mask][chosen_fg_indices]
+        iou_values_bg = iou_values[combined_bg_mask][chosen_bg_indices]
         iou_values = np.concatenate([iou_values_fg, iou_values_bg])
 
 
