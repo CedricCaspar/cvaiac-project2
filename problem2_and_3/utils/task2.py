@@ -41,6 +41,44 @@ def enlarge_box(pred, delta=1.0):
     enlarged_pred[:, 1] += delta
     
     return enlarged_pred
+
+def inside_test_other(points, label):
+    # label = [x,y,z,h,w,l,ry]
+    # translate the points to the origin
+    # subtract the location of the box from the points
+    translation = np.array([label[0], -label[1], label[2]])
+    #test_label = label.copy()
+    #test_label[1] = -test_label[1]
+    points_origin = points - translation
+    #points_origin[:,1] = points_origin[:,1] - label[3]/2
+    #print("points_origin.shape: ", points_origin.shape)
+    
+    # rotate the points
+    rot_y = -label[6]
+
+    R_y = np.matrix([
+            [np.cos(rot_y), 0, np.sin(rot_y)],
+            [0, 1, 0],
+            [-np.sin(rot_y), 0, np.cos(rot_y)]
+        ])
+    
+    points_origin_rotated = np.dot(R_y, points_origin.T).T
+    #print("points_origin_rotated.shape: ", points_origin_rotated.shape)
+    #print("points_origin_rotated: ", points_origin_rotated)
+    
+    #x_mask = np.logical_and(points_origin_rotated[:,0] >= -label[5]/2, points_origin_rotated[:,0] <= label[5]/2)
+    x_mask = (np.absolute(points_origin_rotated[:,0]) <= label[5]/2)
+    #print("x_mask.shape: ", x_mask.shape)
+    #print("x_mask: ", x_mask)
+    #z_mask = np.logical_and(points_origin_rotated[:,2] >= -label[4]/2, points_origin_rotated[:,2] <= label[4]/2)
+    z_mask = (np.absolute(points_origin_rotated[:,2]) <= label[4]/2)
+    y_mask = np.logical_and(points_origin_rotated[:,1] >= 0, points_origin_rotated[:,1] <= label[3])
+    #y_mask = np.logical_and(points_origin_rotated[:,1] >= -label[3]/2, points_origin_rotated[:,1] <= label[3]/2)
+    #print("z_mask.shape: ", z_mask.shape)
+    
+    mask = np.ravel(np.logical_and(y_mask, np.logical_and(x_mask, z_mask)))
+    #print("mask.shape: ", mask.shape)
+    return mask
     
 def point_in_box(point, corners, verbose=False): 
     if(verbose):
