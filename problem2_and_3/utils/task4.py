@@ -30,6 +30,10 @@ class RegressionLoss(nn.Module):
         pred_masked = pred[iou_mask]
         target_masked = target[iou_mask]
         
+        # if all the iou are smaller than the positive regression lower bound we need to return 0 (This was said in the tutorial session) 
+        if(pred_masked.shape[0] == 0):
+            return torch.tensor(0.0)
+        
         # compute losses as mentioned in task description
         loss_location = self.loss(pred_masked[:,:3], target_masked[:,:3])
         loss_size = self.loss(pred_masked[:,3:6], target_masked[:,3:6])
