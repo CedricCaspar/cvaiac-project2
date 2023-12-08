@@ -315,6 +315,37 @@ def get_points_and_features_in_box(pred, corners, xyz, feat, max_points ,verbose
     return pred_filtered, points_per_box, features_per_box
 
 
+def transform_points_in_box_frame_mask(pred, points):
+    '''
+    input
+        pred (100, 7)
+        points (16k, 3)
+    '''
+    N = len(pred)
+    P = len(points)
+
+    tiled_points = np.tile(points, (1, N)).reshape((-1, N, 3)) # (P, N, 3)
+
+    #print("shape tiled: ", tiled_points[:5])
+    center_shifted_points = tiled_points - pred[:, :3] # (P, N, 3)
+    #print("shifted points: ", center_shifted_points[:5])
+
+    n_cos = np.cos(-pred[:, 6])
+    n_sin = np.sin(-pred[:, 6])
+    rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
+    #print(rot_y[:5])
+    rot_points = np.einsum('pni,nji->pnj',center_shifted_points, rot_y)  # (P, N, 3) TODO isch rotation idi richtig richtig?
+    #print(rot_points[:5])
+    mask_y = np.logical_and(rot_points[:, :, 1:2] <= 0, rot_points[:, :, 1:2] >= -pred[np.newaxis, :, 3:4]) 
+
+    mask_x = np.logical_and(rot_points[:, :, 0:1] >= -pred[np.newaxis, :, 4:5]/2, rot_points[:, :, 0:1] <= pred[np.newaxis, :, 4:5]/2) 
+
+    mask_z = np.logical_and(rot_points[:, :, 2:3] >= -pred[np.newaxis, :, 5:6]/2, rot_points[:, :, 2:3] <= pred[np.newaxis, :, 5:6]/2) # TODO Stimmed die dimensione überi?
+    #print(mask_x[:5])
+    #print(mask_z[:5])
+    return np.logical_and(np.logical_and(mask_x, mask_z), mask_y) # (P, N, bool)
+
+
 def roi_pool(pred, xyz, feat, config, verbose=False):
     '''
     Task 2
@@ -360,7 +391,8 @@ if __name__ == '__main__':
     print("!---------------------------------------------------!")    
     print("!Tests run manually!")
     
-    
+    np.set_printoptions(suppress = True)
+
     config = {'delta': 1.0, 'max_points': 512}
     feat = np.random.rand(100, 3)
     xyz = np.array([[1,0,1]])
@@ -369,25 +401,23 @@ if __name__ == '__main__':
     # create a list of xyz points with x between -3 and 3 with a step size of 0.1
     xyz_list = []
     for i in range(0, 61):
-        xyz_list.append([0, 0, 0])
+        xyz_list.append([0, -i+3, i])
         #xyz_list.append([0, 0, i/10 - 3])
         #xyz_list.append([0, i/10 - 3, 0])
         
     xyz_list = np.array(xyz_list)
 
-    pred = np.array([[0,0,0,1,1,1,0]]).astype(np.float32)
+    pred = np.array([[0,0,0,1,1,1,0], [1,0,0,2,1,1,0], [0,0,0,1,1,1,np.pi/2], [1,0,0,2,1,1,np.pi/2]]).astype(np.float32)
     pred_enlarged = enlarge_box(pred, delta=1.0)
     
-    
-    print("pred:") # y zwischen 0 und -1, x zwischen -0.5 und 0.5, z zwischen -0.5 und 0.5
-    print(pred)
-    print("pred corners:")
-    print(label2corners(pred))
-    
+        
     print("pred_enlarged:") # y zwischen 1 und -2, x zwischen -1.5 und 1.5, z zwischen -1.5 und 1.5
     print(pred_enlarged)
-    print("pred_enlarged corners:")
-    print(label2corners(pred_enlarged))
+
+    print("xyz:") # y zwischen 1 und -2, x zwischen -1.5 und 1.5, z zwischen -1.5 und 1.5
+    print(xyz_list[:5])
+
+    transform_points_in_box_frame_mask(pred_enlarged, xyz_list)
     #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
     #pred = np.array([[0,0,0,1,1,1,0]])
     
