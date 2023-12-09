@@ -3,22 +3,38 @@ import numpy as np
 from task1 import get_iou
 
 
-# def random_sample_int(source, size):
-#     if source == size:
-#         return np.arange(source)
-#     elif source > size:
-#         return np.random.choice(source, size=size, replace=False)
+# def random_sample_int(source_size, target_size):
+#     if source_size == target_size:
+#         return np.arange(source_size)
+#     elif source_size > target_size:
+#         return np.random.choice(source_size, size=target_size, replace=False)
 #     else:
-#         return np.concatenate([np.arange(source),np.random.choice(source, size=size-source, replace=True)])
+#         return np.concatenate([np.arange(source_size),np.random.choice(source_size, size=target_size-source_size, replace=True)])
     
-def random_sample_array(source, size):
-    num_elements = len(source)
-    if num_elements == size:
+def random_sample(source, target_size):
+    print("RD src: ", source.shape)
+    print("target size: ",target_size)
+    #fg[:,random_sample_int(fg_num_elements, num_proposals)]
+    source_size = len(source)
+    if source_size == target_size:
         return source
-    elif num_elements > size:
-        return np.random.choice(num_elements, size=size, replace=False)
+    elif source_size > target_size:
+        selected_items = np.random.choice(source_size, size=target_size, replace=False)
+        print(source[:,selected_items].shape)
+        return source[:,selected_items]
     else:
-        return np.concatenate([source,np.random.choice(num_elements, size=size-num_elements, replace=True)])
+        selected_items = np.concatenate([np.arange(source_size),np.random.choice(source_size, size=target_size-source_size, replace=True)])
+        print(source[:,selected_items].shape)
+        return source[:,selected_items]
+    
+# def random_sample_array(source, size):
+#     num_elements = len(source)
+#     if num_elements == size:
+#         return source
+#     elif num_elements > size:
+#         return np.random.choice(num_elements, size=size, replace=False)
+#     else:
+#         return np.concatenate([source,np.random.choice(num_elements, size=size-num_elements, replace=True)])
 
 def sample_proposals(pred, target, xyz, feat, config, train=False):
     '''
@@ -57,61 +73,64 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     # Task A.
     # Get the index of the maximum value for each row
     max_indices = np.argmax(iou, axis=1)
-    max_position = np.unravel_index(max_indices, iou.shape)[1]
 
-    # Initialize arrays to store assigned targets, xyz, feat, and IoU
-    # N = len(pred)
-    # assigned_targets = np.zeros((N, 7))
-    # assigned_xyz = np.zeros((N, 512, 3))
-    # assigned_feat = np.zeros((N, 512, feat.shape[2]))  # Assuming pred.shape[1] is the feature dimension
-    # iou_values = np.zeros(N)
+    #(sample#, target#, iou) [:,3]
+    triplets = np.vstack([np.arange(len(pred)) ,max_indices, iou[np.arange(len(pred)), max_indices] ])
+    # Convert only the first two columns to integers
+    triplets[:, :2] = triplets[:, :2].astype(int)
 
-    # Assign each proposal its corresponding ground truth annotation and store IoU
-
+    # print(triplets.shape)
+     
     if not train:
-        assigned_targets = target[max_indices]
-        assigned_xyz = xyz[max_position]
-        assigned_feat = feat[max_position]
-        iou_samples = iou[np.arange(len(pred)), max_position]
+        assigned_targets = target[triplets[1,:]]
+        assigned_xyz = xyz[triplets[0,:]]
+        assigned_feat = feat[triplets[0,:]]
+        iou_samples = triplets[2,:]
     else:
-        iou_samples = iou[np.arange(len(pred)), max_position]
         # Subtask B ---------------------------
 
-        # Match GT to sample
-        gt_max_indices = np.argmax(iou, axis=0)
-        gt_max_position = np.unravel_index(gt_max_indices, iou.shape)[0]
-        iou_gt = iou[gt_max_indices, np.arange(len(target))]
-        gt_max_indices = gt_max_indices[iou_gt>0]
-        gt_max_position = gt_max_position[iou_gt>0]
-        iou_gt = iou_gt[iou_gt>0]
+        # print(triplets[2,:])
+        # print(iou[np.arange(len(pred)), max_indices])
 
         # Match samples to GT, determine if maximal proposals are 
         # bg_weak / bg_strong / fg
-        easy_bg_index = np.where(iou_samples < config['t_bg_hard_lb'])[0]
-        hard_bg_index = np.where( np.logical_and(iou_samples < config['t_bg_up'], iou_samples >= config['t_bg_hard_lb']) )[0]
-        bg_index = np.where(iou_samples < config['t_bg_up'])[0]
-        fg_index = np.where(iou_samples >= config['t_fg_lb'])[0]
+        easy_bg = triplets[:, triplets[2,:]< config['t_bg_hard_lb']]
+        hard_bg = triplets[:, np.logical_and( triplets[2,:] < config['t_bg_up'],  triplets[2,:] >= config['t_bg_hard_lb'])]
+        bg = triplets[:, triplets[2,:] < config['t_bg_up']]
+        fg = triplets[:, triplets[2,:] >= config['t_fg_lb']]
 
-        # TODO append iou to foreground where we matched GT to sample
-        iou_samples = np.concatenate([iou_samples, iou_gt])
-        fg_index = np.concatenate([fg_index, gt_max_position]) # FIXME removed +len(fg_index)
-        # IDEA we don't actually need to flip, since the last values in the array are already inserted in the "flipped order"
-        #append gt_fg_index+len(fg_index) to fg_index
+        print("Easy BG shape: ",easy_bg.shape)
+        print("Hard BG shape: ", hard_bg.shape)
+        print("Foreground shape: ", fg.shape)
 
-        
+        # Extend FG samples by adding one FG march for each GT -> prediction matching
+
+        gt_max_indices = np.argmax(iou, axis=0)
+        iou_gt = iou[gt_max_indices, np.arange(len(target))] #Compute to filter out matches = 0
+        gt_max_indices = gt_max_indices[iou_gt>0]
+        iou_gt = iou_gt[iou_gt>0]
+        extended_triple = np.vstack([gt_max_indices ,np.arange(len(gt_max_indices)), iou_gt ])
+        # Convert only the first two columns to integers
+        extended_triple[:, :2] = extended_triple[:, :2].astype(int)
+
+        print("Extension shape: ", extended_triple.shape)
+        fg = np.concatenate([fg,extended_triple], axis=1)
+        print("FG+extended_FG: ", fg.shape)
 
         # Count elements
         total_elements = len(pred)
-        easy_bg_num_elements = len(easy_bg_index)
-        hard_bg_num_elmenets = len(hard_bg_index)
-        bg_total_num_elments = len(bg_index)
-        fg_num_elements = len(fg_index)
+        easy_bg_num_elements = easy_bg.shape[1]
+        hard_bg_num_elmenets = hard_bg.shape[1]
+        bg_total_num_elments = bg.shape[1]
+        fg_num_elements = fg.shape[1]
 
+        print("tot|eas|hrd|fge")
+        print(total_elements,easy_bg_num_elements,hard_bg_num_elmenets,fg_num_elements)
 
         if total_elements == fg_num_elements >0:
             # (1) If there are only foreground proposals in a scene, all 64 samples should be foreground
-            chosen_fg_indices = random_sample_array(fg_index,num_proposals)
-            chosen_bg_indices = np.array([])
+            chosen_fg = random_sample(fg, num_proposals)
+            chosen_bg = np.empty((3, 0))
         elif total_elements == bg_total_num_elments == 0:
             # (2) If there are only background proposals in a scene, all 64 samples should be background
 
@@ -121,67 +140,67 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # each, if odd number of samples need to be selected, it should be from the easy sample
             # pool). If only one difficulty class exists, all samples should be of that class.
 
-            chosen_fg_indices = np.array([])
+            chosen_fg = np.empty((3, 0))
             if easy_bg_num_elements == 0:
-                chosen_bg_indices = random_sample_array(hard_bg_index, num_proposals)
+                chosen_bg = random_sample(hard_bg, num_proposals)
             elif hard_bg_num_elmenets == 0:
-                chosen_bg_indices = random_sample_array(easy_bg_index,num_proposals)
+                chosen_bg = random_sample(easy_bg, num_proposals)
             else:
                 hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
                 easy_samples = num_proposals-hard_samples
 
-                chosen_bg_indices_easy = random_sample_array(easy_bg_index, size=easy_samples) 
-                chosen_bg_indices_hard = random_sample_array(hard_bg_index, size=hard_samples)
-                chosen_bg_indices = np.concatenate([chosen_bg_indices_hard,chosen_bg_indices_easy])
+                chosen_bg_easy = random_sample(easy_bg, size=easy_samples) 
+                chosen_bg_hard = random_sample(hard_bg, size=hard_samples)
+                chosen_bg = np.concatenate([chosen_bg_easy,chosen_bg_hard], axis=1)
         else:
             # (3) If the scene contains both foreground and background proposal
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
             #    The remaining 32 will then be background samples
-            if (fg_num_elements) > num_proposals//2:
-                chosen_fg_indices = random_sample_array(fg_index,num_proposals//2)
-                chosen_bg_indices = random_sample_array(bg_index, num_proposals//2)
+            if (fg_num_elements) > config['num_fg_sample']:
+                chosen_fg = random_sample(fg,config['num_fg_sample'])
+                chosen_bg = random_sample(bg, config['num_fg_sample'])
 
-            elif (fg_num_elements) < num_proposals//2:
+            elif (fg_num_elements) < config['num_fg_sample']:
             # - (3-2) if there are less than 32 foreground samples, all foreground samples should be taken, 
             #     and the remaining should be sampled from the background proposals such that a total of 64 are sampled per scene.
-                chosen_fg_indices = fg_index
-                chosen_bg_indices = random_sample_array(bg_index, num_proposals-fg_num_elements)
+                chosen_fg = fg
+                chosen_bg = random_sample(bg, num_proposals-fg_num_elements)
             else:
                 # There exactly 32 foreground samples
-                chosen_fg_indices = fg_index
-                chosen_bg_indices = random_sample_array(bg_index, num_proposals-fg_num_elements)
+                chosen_fg = fg
+                chosen_bg = random_sample(bg, num_proposals-fg_num_elements)
 
         # When matching ground truth to proposal, if a proposal is considered positive due
         # to the highest ground truth IoU criteria, it should be considered a new sample (i.e.
         # repeated) with the new ground truth annotation.
 
-        assigned_targets = target #np.concatenate([target,target])
-        assigned_xyz = xyz
-        assigned_feat = feat
-        # iou_values = iou[np.arange(len(pred)), max_indices] IOUS are done at the very beginning
+        # Convert only the first two columns to integers
+        # FIXME why does this not work?
+        chosen_fg[:, :2] = chosen_fg[:, :2].astype(int)
+        chosen_bg[:, :2] = chosen_bg[:, :2].astype(int)
 
-        print("FG indices: ",chosen_fg_indices.shape)
-        print("BG indices: ",chosen_bg_indices.shape)
+        print("Chosen FG: ", chosen_fg.shape)
+        print("Chosen BG: ", chosen_bg.shape)
 
 
         #--------------- assigned_targets
-        assigned_targets_fg = assigned_targets[chosen_fg_indices]
-        assigned_targets_bg = assigned_targets[chosen_bg_indices]
+        assigned_targets_fg = target[chosen_fg[1,:].astype(int)]
+        assigned_targets_bg = target[chosen_bg[1,:].astype(int)]
         assigned_targets = np.concatenate([assigned_targets_fg, assigned_targets_bg])
 
         #---------------- assigned_xyz
-        assigned_xyz_fg = assigned_xyz[chosen_fg_indices]
-        assigned_xyz_bg = assigned_xyz[chosen_bg_indices]
+        assigned_xyz_fg = xyz[chosen_fg[0,:].astype(int)]
+        assigned_xyz_bg = xyz[chosen_bg[0,:].astype(int)]
         assigned_xyz = np.concatenate([assigned_xyz_fg, assigned_xyz_bg])
 
         #---------------- assigned_feat
-        assigned_feat_fg = assigned_feat[chosen_fg_indices]
-        assigned_feat_bg = assigned_feat[chosen_bg_indices]
+        assigned_feat_fg = feat[chosen_fg[0,:].astype(int)]
+        assigned_feat_bg = feat[chosen_bg[0,:].astype(int)]
         assigned_feat = np.concatenate([assigned_feat_fg, assigned_feat_bg])
 
         #---------------- iou_values
-        iou_values_fg = iou_samples[chosen_fg_indices]
-        iou_values_bg = iou_samples[chosen_bg_indices]
+        iou_values_fg = chosen_fg[2,:]
+        iou_values_bg = chosen_bg[2,:]
         iou_samples = np.concatenate([iou_values_fg, iou_values_bg])
 
 
