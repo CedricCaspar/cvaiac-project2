@@ -351,7 +351,8 @@ def get_points_and_features_in_box(pred, enlarged_pred, xyz, feat, max_points ,v
     #features_per_box = np.delete(features_per_box, indices_no_points, axis=0)
     #pred_filtered = np.delete(pred_filtered, indices_no_points, axis=0)
     #print("pred_filtered.shape: ", pred_filtered.shape)
-    return pred[pred_filtered_indices], replicated_points[np.arange(pred_filtered_indices.shape[0])[:, None], indices, :], 0
+    #replicated_points[np.arange(pred_filtered_indices.shape[0])[:, None], indices, :]
+    return pred[pred_filtered_indices], 0, 0
 
 
 def roi_pool(pred, xyz, feat, config, verbose=False):

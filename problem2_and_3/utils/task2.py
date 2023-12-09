@@ -170,7 +170,9 @@ def inside_test_fast(points, corners):
                           np.logical_and(np.absolute(np.dot(dir_vec, dir2)) * 2 <= size2,
                           np.absolute(np.dot(dir_vec, dir3)) * 2 <= size3))
     
-    return mask
+    indices = np.where(mask)[0]
+
+    return indices
 
 def inside_test_fast_all(points, corners):
     t1 = corners[:,0]
@@ -383,6 +385,73 @@ def transform_points_in_box_frame_mask(pred, points):
     #print(mask_z[:5])
     return np.logical_and(np.logical_and(mask_x, mask_z), mask_y) # (P, N, bool)
 
+def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_points ,verbose=False):
+    number_of_boxes = enlarged_pred.shape[0]
+
+    #indices = []
+    pred_filtered_indices = []
+    features_per_box = []
+    points_per_box = []
+
+    for i in range(number_of_boxes): 
+        # indices of points that are in box i (p,)
+        ind = inside_test_fast(xyz, enlarged_pred[i]) 
+        
+        # number of points in box i (p)
+        point_of_box_count = ind.shape[0]
+        
+        # if there are no points in the box, continue with the next box
+        if point_of_box_count == 0:
+            continue
+        
+        # if there are more than 512 points, randomly sample until 512
+        if point_of_box_count > max_points:
+            
+            # sample 512 indices from 0 to point_of_box_count without replacement (512,) indices that are in the range of 0 to point_of_box_count
+            indices_of_indices=np.random.choice(point_of_box_count, max_points, replace=False)
+            
+            # get the actual indices of the points in the box by applying the sampled indices to the real indices array
+            actual_indices = ind[indices_of_indices]
+            
+            # append, copy the features and points to the corresponding lists
+            features_per_box.append(feat[actual_indices])
+            points_per_box.append(xyz[actual_indices])
+            
+        # if there are less than 512 points, randomly repeat points until 512
+        if point_of_box_count < max_points:
+            
+            # Calculate the number of points needed to reach 512
+            points_needed = max_points - point_of_box_count
+
+            # Sample points_needed indices from 0 to point_of_box_count with replacement (because <512 we need replacement)
+            # (points_needed,) indices that are in the range of 0 to point_of_box_count
+            random_subset = np.random.choice(point_of_box_count, size=points_needed, replace=True)
+
+            # create indices from 0 to point_box_count because we want to keep all original points that are already in the box
+            a = np.arange(point_of_box_count)
+
+            # concatenate the indices of the original points and the randomly sampled points
+            indices_of_indices = np.concatenate((a, random_subset), axis=0)
+            
+            # get the actual indices of the points in the box by applying the sampled indices to the real indices array
+            actual_indices = ind[indices_of_indices]
+            
+            # append, copy the features and points to the corresponding lists
+            features_per_box.append(feat[actual_indices])
+            points_per_box.append(xyz[actual_indices])
+            
+        # append the pred index to the valid predictions list, since we have not skipped this box    
+        pred_filtered_indices.append(i)
+    
+    # convert the lists to numpy arrays
+    pred_filtered_indices = np.array(pred_filtered_indices)
+    points_per_box_np = np.array(points_per_box)
+    features_per_box_np = np.array(features_per_box)
+    
+    if pred_filtered_indices.shape[0] == 0:
+        return np.array([]), np.array([]), np.array([])
+    
+    return pred[pred_filtered_indices], points_per_box_np, features_per_box_np
 
 def roi_pool(pred, xyz, feat, config, verbose=False):
     '''
@@ -419,9 +488,8 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     enlarged_pred_corners = label2corners(enlarged_pred) # ca 30 ms
     
     # get the points in the enlarged bounding boxes
-    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box(pred, enlarged_pred_corners, xyz, feat, config['max_points'], verbose=verbose)
-    #pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_all(pred, enlarged_pred_corners, xyz, feat, verbose=verbose)
-
+    pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_final(pred, enlarged_pred_corners, xyz, feat, config['max_points'], verbose=verbose)
+    
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
 
 
@@ -432,30 +500,47 @@ if __name__ == '__main__':
     np.set_printoptions(suppress = True)
 
     config = {'delta': 1.0, 'max_points': 512}
-    feat = np.random.rand(100, 3)
     xyz = np.array([[1,0,1]])
     # (N,7) 3D bounding box with (x,y,z,h,w,l,ry)
     
     # create a list of xyz points with x between -3 and 3 with a step size of 0.1
     xyz_list = []
-    for i in range(0, 61):
+    xyz_list.append([0, 1, 0])
+    for i in range(0, 4):
         xyz_list.append([0, -i+3, i])
         #xyz_list.append([0, 0, i/10 - 3])
         #xyz_list.append([0, i/10 - 3, 0])
         
+    xyz_list.append([0, 0, 0])
     xyz_list = np.array(xyz_list)
 
-    pred = np.array([[0,0,0,1,1,1,0], [1,0,0,2,1,1,0], [0,0,0,1,1,1,np.pi/2], [1,0,0,2,1,1,np.pi/2]]).astype(np.float32)
+    pred = np.array([[0,0,0,1,1,1,0], [1,0,0,2,1,1,0], [1000,1000,1000, 1,1,1,0] ,[0,0,0,1,1,1,np.pi/2], [1,0,0,2,1,1,np.pi/2]]).astype(np.float32)
     pred_enlarged = enlarge_box(pred, delta=1.0)
     
+    feat = np.random.rand(len(xyz_list), 3)
+    print("feat:")
+    print(feat[:6])
         
     print("pred_enlarged:") # y zwischen 1 und -2, x zwischen -1.5 und 1.5, z zwischen -1.5 und 1.5
     print(pred_enlarged)
 
     print("xyz:") # y zwischen 1 und -2, x zwischen -1.5 und 1.5, z zwischen -1.5 und 1.5
-    print(xyz_list[:5])
+    print(xyz_list[:6])
 
-    transform_points_in_box_frame_mask(pred_enlarged, xyz_list)
+    #transform_points_in_box_frame_mask(pred_enlarged, xyz_list)
+    a, b, c = roi_pool(pred, xyz_list, feat, config, verbose=True)
+    
+    print("-------------------------------------")
+    print("pred_filtered:")
+    print(a)
+    print("-------------------------------------")
+    print("points_in_enlarged_box:")
+    print(b)
+    print("-------------------------------------")
+    print("features_in_enlarged_box:")
+    print(c)
+    
+    
     #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
     #pred = np.array([[0,0,0,1,1,1,0]])
     
