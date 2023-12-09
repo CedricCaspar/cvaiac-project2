@@ -22,7 +22,24 @@ class RegressionLoss(nn.Module):
         useful config hyperparameters
             self.config['positive_reg_lb'] lower bound for positive samples
         '''
-        pass
+        
+        # compute mask
+        iou_mask = iou >= self.config['positive_reg_lb']
+        
+        # apply mask
+        pred_masked = pred[iou_mask]
+        target_masked = target[iou_mask]
+        
+        # if all the iou are smaller than the positive regression lower bound we need to return 0 (This was said in the tutorial session) 
+        if(pred_masked.shape[0] == 0):
+            return torch.tensor(0.0)
+        
+        # compute losses as mentioned in task description
+        loss_location = self.loss(pred_masked[:,:3], target_masked[:,:3])
+        loss_size = self.loss(pred_masked[:,3:6], target_masked[:,3:6])
+        loss_rotation = self.loss(pred_masked[:,6], target_masked[:,6])
+        
+        return loss_location + 3 * loss_size + loss_rotation
 
 class ClassificationLoss(nn.Module):
     def __init__(self, config):
@@ -44,4 +61,19 @@ class ClassificationLoss(nn.Module):
             self.config['positive_cls_lb'] lower bound for positive samples
             self.config['negative_cls_ub'] upper bound for negative samples
         '''
-        pass
+        target_scores = torch.zeros_like(iou)
+        
+        # compute different masks
+        mask_1 = iou >= self.config['positive_cls_lb']
+        mask_0 = iou <= self.config['negative_cls_ub']
+        complete_mask = mask_1 | mask_0
+        
+        # compute target scores
+        target_scores[mask_1] = 1.0
+        target_scores[mask_0] = 0.0
+        
+        # apply complete mask to remove samples with iou between 0.45 and 0.6
+        target_scores = target_scores[complete_mask]
+        pred = pred[complete_mask].squeeze()
+        
+        return self.loss(pred, target_scores)
