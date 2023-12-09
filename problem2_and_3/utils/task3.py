@@ -3,13 +3,13 @@ import numpy as np
 from task1 import get_iou
 
 
-def random_sample_int(source, size):
-    if source == size:
-        return np.arange(source)
-    elif source > size:
-        return np.random.choice(source, size=size, replace=False)
-    else:
-        return np.concatenate([np.arange(source),np.random.choice(source, size=size-source, replace=True)])
+# def random_sample_int(source, size):
+#     if source == size:
+#         return np.arange(source)
+#     elif source > size:
+#         return np.random.choice(source, size=size, replace=False)
+#     else:
+#         return np.concatenate([np.arange(source),np.random.choice(source, size=size-source, replace=True)])
     
 def random_sample_array(source, size):
     num_elements = len(source)
@@ -71,36 +71,45 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         assigned_targets = target[max_indices]
         assigned_xyz = xyz[max_indices]
         assigned_feat = feat[max_indices]
-        iou_values = iou[np.arange(len(pred)), max_indices]
+        iou_samples = iou[np.arange(len(pred)), max_indices]
     else:
+        iou_samples = iou[np.arange(len(pred)), max_indices]
         # Subtask B ---------------------------
-        # CHECK Assumption, we reject all samples which we can't clearly attribute to FG or BG
 
-        # 0. Determine if MAXIMAL proposals are 
-        #  - BG weak
-        #  - BG strong
-        #  - FG
-        iou_values = iou[np.arange(len(pred)), max_indices]
-        lower_bg_mask = iou_values < config['t_bg_hard_lb'] 
-        upper_bg_mask = (iou_values < config['t_bg_up']) >= config['t_bg_hard_lb'] #LUCA: this is probably not correct?
-        #upper_bg_mask = np.logical_and(iou_values < config['t_bg_up'], iou_values >= config['t_bg_hard_lb']) #LUCA: this would be my suggestion ? 
-        combined_bg_mask = lower_bg_mask | upper_bg_mask #LUCA: maybe use np.logical_or() instead just to be sure?
-        #combined_bg_mask = np.logical_or(lower_bg_mask, upper_bg_mask) #LUCA
-        fg_mask = iou_values >= config['t_fg_lb']
+        # Match GT to sample
+        gt_max_indices = np.argmax(iou, axis=0)
+        iou_gt = iou[gt_max_indices, np.arange(len(target))]
+        gt_max_indices = gt_max_indices[iou_gt>0]
+        iou_gt = iou_gt[iou_gt>0]
+
+        # Match samples to GT, determine if maximal proposals are 
+        # bg_weak / bg_strong / fg
+        easy_bg_index = np.where(iou_samples < config['t_bg_hard_lb'])[0]
+        hard_bg_index = np.where( np.logical_and(iou_samples < config['t_bg_up'], iou_samples >= config['t_bg_hard_lb']) )[0]
+        bg_index = np.where(iou_samples < config['t_bg_up'])[0]
+        fg_index = np.where(iou_samples >= config['t_fg_lb'])[0]
+
+        # TODO append iou to foreground where we matched GT to sample
+        iou_samples = np.concatenate([iou_samples, iou_gt])
+        fg_index = np.concatenate([fg_index, gt_max_indices+len(fg_index)])
+        # IDEA we don't actually need to flip, since the last values in the array are already inserted in the "flipped order"
+        #append gt_fg_index+len(fg_index) to fg_index
+
+        
 
         # Count elements
         total_elements = len(pred)
-        l_bg_num_elements = np.count_nonzero(lower_bg_mask)
-        u_bg_num_elmenets = np.count_nonzero(upper_bg_mask)
-        bg_total_num_elments = np.count_nonzero(combined_bg_mask)
-        fg_num_elements = np.count_nonzero(fg_mask)
+        easy_bg_num_elements = len(easy_bg_index)
+        hard_bg_num_elmenets = len(hard_bg_index)
+        bg_total_num_elments = len(bg_index)
+        fg_num_elements = len(fg_index)
 
-        if total_elements == fg_num_elements:
+
+        if total_elements == fg_num_elements >0:
             # (1) If there are only foreground proposals in a scene, all 64 samples should be foreground
-            # TODO what if there are exactly 64 elements already?
-            chosen_fg_indices = np.random.choice(fg_num_elements, size=num_proposals, replace=True) #LUCA: I think replace should be false, because we don't want to sample the same element twice?
-            chosen_bg_indices = np.array()
-        elif total_elements == bg_total_num_elments:
+            chosen_fg_indices = random_sample_array(fg_index,num_proposals)
+            chosen_bg_indices = np.array([])
+        elif total_elements == bg_total_num_elments == 0:
             # (2) If there are only background proposals in a scene, all 64 samples should be background
 
             # Background proposal sampling: 50% of the sampled background proposals should be
@@ -108,89 +117,68 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # when both exist within the scene (again, can be repeated to pad up to equal samples
             # each, if odd number of samples need to be selected, it should be from the easy sample
             # pool). If only one difficulty class exists, all samples should be of that class.
-            #FIXME rename lower to easy & upper to hard in code, to avoid confusion
 
-            chosen_fg_indices = np.array()
-            if l_bg_num_elements == 0:
-                chosen_bg_indices = random_sample_int(u_bg_num_elmenets, size=num_proposals) #np.random.choice(u_bg_num_elmenets, size=num_proposals, replace=True) #LUCA: I think replace should only be True if u_bg_num_elements < 32
-                                                                                                          # If u_bg_num_elements > 32 we should set replace=False, because we don't want to sample the same element twice?
-            elif u_bg_num_elmenets == 0:
-                chosen_bg_indices = random_sample_int(l_bg_num_elements, size=num_proposals) #np.random.choice(l_bg_num_elements, size=num_proposals, replace=True) #LUCA: I think replace should only be True if l_bg_num_elements < 32
-                                                                                                            # If l_bg_num_elements > 32 we should set replace=False, because we don't want to sample the same element twice?
+            chosen_fg_indices = np.array([])
+            if easy_bg_num_elements == 0:
+                chosen_bg_indices = random_sample_array(hard_bg_index, num_proposals)
+            elif hard_bg_num_elmenets == 0:
+                chosen_bg_indices = random_sample_array(easy_bg_index,num_proposals)
             else:
                 hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
                 easy_samples = num_proposals-hard_samples
-                # LUCA: I think here we need to make another distinction, if there are less than 32 easy or hard samples?
-                #LUCA: Also I am not sure if np.random.choice can be applied to a mask? 
-                #LUCA: I think we need to do replace=True if there are less than 32 easy samples and replace=False if there are more than 32 easy samples
-                chosen_bg_indices_low = random_sample_array(lower_bg_mask, size=easy_samples) #np.random.choice(lower_bg_mask, size=easy_samples, replace=True)
-                #LUCA: I think we need to do replace=True if there are less than 32 hard samples and replace=False if there are more than 32 hard samples
-                chosen_bg_indices_high = random_sample_array(upper_bg_mask, size=hard_samples) #np.random.choice(upper_bg_mask, size=hard_samples, replace=True)
-                chosen_bg_indices = np.concatenate([chosen_bg_indices_high,chosen_bg_indices_low])
-                
 
+                chosen_bg_indices_easy = random_sample_array(easy_bg_index, size=easy_samples) 
+                chosen_bg_indices_hard = random_sample_array(hard_bg_index, size=hard_samples)
+                chosen_bg_indices = np.concatenate([chosen_bg_indices_hard,chosen_bg_indices_easy])
         else:
             # (3) If the scene contains both foreground and background proposal
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
             #    The remaining 32 will then be background samples
-            if fg_num_elements > num_proposals//2:
-                chosen_fg_indices = random_sample_int(fg_num_elements, size=num_proposals//2) # np.random.choice(fg_num_elements, size=num_proposals//2, replace=True)
-                #LUCA: I think here we need another distinction, and dependding if bg_total_num_elements < 32 or not we need to set replace=True or False
-                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals//2) #np.random.choice(bg_total_num_elments, size=num_proposals//2, replace=True)
+            if (fg_num_elements) > num_proposals//2:
+                chosen_fg_indices = random_sample_array(fg_index,num_proposals//2)
+                chosen_bg_indices = random_sample_array(bg_index, num_proposals//2)
 
+            elif (fg_num_elements) < num_proposals//2:
             # - (3-2) if there are less than 32 foreground samples, all foreground samples should be taken, 
             #     and the remaining should be sampled from the background proposals such that a total of 64 are sampled per scene.
-            elif fg_num_elements < num_proposals//2:
-                chosen_fg_indices = np.arange(fg_num_elements)
-                #LUCA: I think here we need another distinction, and dependding if bg_total_num_elements < 32 or not we need to set replace=True or False
-                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals-fg_num_elements) #np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
-            else: #LUCA: I think we can combine this with the elif directly above and set it to <=? (ALSO here replace=True and repalce=False has an issue
+                chosen_fg_indices = fg_index
+                chosen_bg_indices = random_sample_array(bg_index, num_proposals-fg_num_elements)
+            else:
                 # There exactly 32 foreground samples
-                chosen_fg_indices = np.arange(num_proposals//2)
-                chosen_bg_indices = random_sample_int(bg_total_num_elments, size=num_proposals-fg_num_elements) # np.random.choice(bg_total_num_elments, size=num_proposals-fg_num_elements, replace=True)    
+                chosen_fg_indices = fg_index
+                chosen_bg_indices = random_sample_array(bg_index, num_proposals-fg_num_elements)
 
-        # TODO WAT?!?!?!?
         # When matching ground truth to proposal, if a proposal is considered positive due
         # to the highest ground truth IoU criteria, it should be considered a new sample (i.e.
         # repeated) with the new ground truth annotation.
 
-        print("MAX__IDX", max_indices) # Position of the best fitting box
-        print("FG MASK", fg_mask) # Best fitting boxes above threshold
-        print("CHOSEN IDX", chosen_fg_indices) # Which of the best fitting boxes we need to take
-        
-        # Get the largest value from each row
-        assigned_targets = target[max_indices]
-        assigned_xyz = xyz[max_indices]
-        assigned_feat = feat[max_indices]
-        iou_values = iou[np.arange(len(pred)), max_indices]
+        # TODO transpose gt_max_indices to 
+
+        assigned_targets = np.concatenate([target[max_indices],target[gt_max_indices]])
+        assigned_xyz = np.concatenate([xyz[max_indices],xyz[gt_max_indices]])
+        assigned_feat = np.concatenate([feat[max_indices],feat[gt_max_indices]])
+        # iou_values = iou[np.arange(len(pred)), max_indices] IOUS are done at the very beginning
 
 
         #--------------- assigned_targets
-        assigned_targets_fg = assigned_targets[fg_mask][chosen_fg_indices]
-        assigned_targets_bg = assigned_targets[combined_bg_mask][chosen_bg_indices]
+        assigned_targets_fg = assigned_targets[chosen_fg_indices]
+        assigned_targets_bg = assigned_targets[chosen_bg_indices]
         assigned_targets = np.concatenate([assigned_targets_fg, assigned_targets_bg])
 
         #---------------- assigned_xyz
-        assigned_xyz_fg = assigned_xyz[fg_mask][chosen_fg_indices]
-        assigned_xyz_bg = assigned_xyz[combined_bg_mask][chosen_bg_indices]
+        assigned_xyz_fg = assigned_xyz[chosen_fg_indices]
+        assigned_xyz_bg = assigned_xyz[chosen_bg_indices]
         assigned_xyz = np.concatenate([assigned_xyz_fg, assigned_xyz_bg])
 
         #---------------- assigned_feat
-        assigned_feat_fg = assigned_feat[fg_mask][chosen_fg_indices]
-        assigned_feat_bg = assigned_feat[combined_bg_mask][chosen_bg_indices]
+        assigned_feat_fg = assigned_feat[chosen_fg_indices]
+        assigned_feat_bg = assigned_feat[chosen_bg_indices]
         assigned_feat = np.concatenate([assigned_feat_fg, assigned_feat_bg])
 
         #---------------- iou_values
-        iou_values_fg = iou_values[fg_mask][chosen_fg_indices]
-        iou_values_bg = iou_values[combined_bg_mask][chosen_bg_indices]
-        iou_values = np.concatenate([iou_values_fg, iou_values_bg])
-
-
-        # FIXME not said int the exercise, but do we need to shuffle the returned values to avoid always having the correct ones at the beginning?
-
-
-
-
+        iou_values_fg = iou_samples[chosen_fg_indices]
+        iou_values_bg = iou_samples[chosen_bg_indices]
+        iou_samples = np.concatenate([iou_values_fg, iou_values_bg])
 
 
 
@@ -198,10 +186,10 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     print("Assigned targets [64, 7]:     ", assigned_targets.shape)
     print("Assigned xyz     [64, 512, 3]:", assigned_xyz.shape)
     print("Assigned feat    [64, 512, C]:", assigned_feat.shape)
-    print("IOU calues       [64,]:       ", iou_values.shape)
+    print("IOU calues       [64,]:       ", iou_samples.shape)
         
         
-    return assigned_targets, assigned_xyz, assigned_feat, iou_values
+    return assigned_targets, assigned_xyz, assigned_feat, iou_samples
 
 if __name__ == '__main__':
     from testing_dataset_NO_HANDIN import DatasetLoader
