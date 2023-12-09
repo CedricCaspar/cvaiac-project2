@@ -76,21 +76,40 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         iou_values = iou[np.arange(len(pred)), indices_of_max_gt_per_proposal]
 
     else:
-        indices_of_max_proposal_per_gt = np.argmax(iou, axis=0) (20,)
+        indices_of_max_proposal_per_gt = np.argmax(iou, axis=0) #(20,)
         # (20,)
-        indices_of_max_proposal_per_gt_filtered = indices_of_max_proposal_per_gt[iou[indices_of_max_proposal_per_gt, np.arange(len(indices_of_max_proposal_per_gt))] > 0]
         
-        pred_to_gt_matching_second_foreground = np.vstack([indices_of_max_proposal_per_gt_filtered, np.arange(len(target))]).T
+        pred_to_gt_matching_second_foreground = np.vstack([indices_of_max_proposal_per_gt, np.arange(len(target))]).T
+        pred_to_gt_matching_second_foreground_filtered = pred_to_gt_matching_second_foreground[iou[pred_to_gt_matching_second_foreground[:,0], pred_to_gt_matching_second_foreground[:,1]] > 0]
+    
+        # go over all proposals and take the ones with max iou of matched gt > t_fg_lb, dimension: (107,2)
+        pred_to_gt_matching_foreground = pred_to_gt_matching[iou[pred_to_gt_matching[:,0], pred_to_gt_matching[:,1]] >= config['t_fg_lb']]
         
+        #TODO is it okey that we might have the same foreground proposal multiple times?
+        # concatenate them to get full foreground mjatching, dimension: (127,2)
+        pred_to_gt_matching_foreground_combined = np.vstack([pred_to_gt_matching_foreground, pred_to_gt_matching_second_foreground_filtered])
+
+        # find background proposal for every gt
+        pred_to_gt_matching_background = pred_to_gt_matching[iou[pred_to_gt_matching[:,0], pred_to_gt_matching[:,1]] < config['t_bg_up']]
+        #print("pred_to_gt_matching_background: ", pred_to_gt_matching_background.shape)
+        # find easy background proposal for every gt
+        pred_to_gt_matching_background_easy = pred_to_gt_matching_background[iou[pred_to_gt_matching_background[:,0], pred_to_gt_matching_background[:,1]] < config['t_bg_hard_lb']]
+        #print("pred_to_gt_matching_background_easy: ", pred_to_gt_matching_background_easy.shape)
+        # find hard background proposal for every gt
+        pred_to_gt_matching_background_hard = pred_to_gt_matching_background[iou[pred_to_gt_matching_background[:,0], pred_to_gt_matching_background[:,1]] >= config['t_bg_hard_lb']]
+        #print("pred_to_gt_matching_background_hard: ", pred_to_gt_matching_background_hard.shape)
+        p
+        pred_to_gt_matching_sampled = np.zeros((num_proposals, 2))
+        # only foreground proposals
+        if pred_to_gt_matching_background.shape[0] == 0:
+            # sample 64 foreground proposals
+            pred_to_gt_matching_foreground_indices = random_sample_int(pred_to_gt_matching_foreground_combined.shape[0], num_proposals)
+            pred_to_gt_matching_sampled = pred_to_gt_matching_foreground_combined[pred_to_gt_matching_foreground_indices]
         
-        
-        foreground_indices = np.where(iou[:,indices_of_max_gt_per_proposal] >= config['t_fg_lb'])[0] # shape: (#foreground proposals,)
-        background_indices = np.where(iou[:,indices_of_max_gt_per_proposal] < config['t_bg_up'])[0] # shape: (#background proposals,)
-        easy_background_indices = np.where(iou[:, background_indices] < config['t_bg_hard_lb'])[0] # shape: (#easybackground proposals,)
-        hard_background_indices = np.where(iou[:, background_indices] >= config['t_bg_hard_lb'])[0] # shape: (#hardbackground proposals,)
-        
-        indices_of_max_per_ground_truth = np.argmax(iou, axis=0) # shape: (#ground truth boxes,)
-        
+        elif pred_to_gt_matching_foreground_combined.shape[0] == 0:
+            x = 0
+        print("pred_to_gt_matching_sampled:")
+        print(pred_to_gt_matching_sampled)
     return 0, 0,0,0
 
 if __name__ == '__main__':
