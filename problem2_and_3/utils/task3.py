@@ -57,6 +57,7 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     # Task A.
     # Get the index of the maximum value for each row
     max_indices = np.argmax(iou, axis=1)
+    max_position = np.unravel_index(max_indices, iou.shape)[1]
 
     # Initialize arrays to store assigned targets, xyz, feat, and IoU
     # N = len(pred)
@@ -69,17 +70,19 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
     if not train:
         assigned_targets = target[max_indices]
-        assigned_xyz = xyz[max_indices]
-        assigned_feat = feat[max_indices]
-        iou_samples = iou[np.arange(len(pred)), max_indices]
+        assigned_xyz = xyz[max_position]
+        assigned_feat = feat[max_position]
+        iou_samples = iou[np.arange(len(pred)), max_position]
     else:
-        iou_samples = iou[np.arange(len(pred)), max_indices]
+        iou_samples = iou[np.arange(len(pred)), max_position]
         # Subtask B ---------------------------
 
         # Match GT to sample
         gt_max_indices = np.argmax(iou, axis=0)
+        gt_max_position = np.unravel_index(gt_max_indices, iou.shape)[0]
         iou_gt = iou[gt_max_indices, np.arange(len(target))]
         gt_max_indices = gt_max_indices[iou_gt>0]
+        gt_max_position = gt_max_position[iou_gt>0]
         iou_gt = iou_gt[iou_gt>0]
 
         # Match samples to GT, determine if maximal proposals are 
@@ -91,7 +94,7 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
         # TODO append iou to foreground where we matched GT to sample
         iou_samples = np.concatenate([iou_samples, iou_gt])
-        fg_index = np.concatenate([fg_index, gt_max_indices+len(fg_index)])
+        fg_index = np.concatenate([fg_index, gt_max_position]) # FIXME removed +len(fg_index)
         # IDEA we don't actually need to flip, since the last values in the array are already inserted in the "flipped order"
         #append gt_fg_index+len(fg_index) to fg_index
 
@@ -152,12 +155,13 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         # to the highest ground truth IoU criteria, it should be considered a new sample (i.e.
         # repeated) with the new ground truth annotation.
 
-        # TODO transpose gt_max_indices to 
-
-        assigned_targets = np.concatenate([target[max_indices],target[gt_max_indices]])
-        assigned_xyz = np.concatenate([xyz[max_indices],xyz[gt_max_indices]])
-        assigned_feat = np.concatenate([feat[max_indices],feat[gt_max_indices]])
+        assigned_targets = target #np.concatenate([target,target])
+        assigned_xyz = xyz
+        assigned_feat = feat
         # iou_values = iou[np.arange(len(pred)), max_indices] IOUS are done at the very beginning
+
+        print("FG indices: ",chosen_fg_indices.shape)
+        print("BG indices: ",chosen_bg_indices.shape)
 
 
         #--------------- assigned_targets
