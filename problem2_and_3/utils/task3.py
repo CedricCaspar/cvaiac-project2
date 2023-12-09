@@ -2,6 +2,10 @@ import numpy as np
 
 from task1 import get_iou
 
+import logging
+
+logging.basicConfig(format='%(message)s',level=logging.ERROR)
+
 
 def random_sample(source, target_size):
     source_size = len(source)
@@ -76,9 +80,9 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         bg = triplets[:, triplets[2,:] < config['t_bg_up']]
         fg = triplets[:, triplets[2,:] >= config['t_fg_lb']]
 
-        print("Easy BG shape: ",easy_bg.shape)
-        print("Hard BG shape: ", hard_bg.shape)
-        print("Foreground shape: ", fg.shape)
+        logging.debug("Easy BG shape: %s",easy_bg.shape)
+        logging.debug("Hard BG shape: %s", hard_bg.shape)
+        logging.debug("Foreground shape: %s", fg.shape)
 
         # Extend FG samples by adding one FG march for each GT -> prediction matching
         gt_max_indices = np.argmax(iou, axis=0)
@@ -87,9 +91,9 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         iou_gt = iou_gt[iou_gt>0]
         extended_triple = np.vstack([gt_max_indices ,np.arange(len(gt_max_indices)), iou_gt ])
 
-        print("Extension shape: ", extended_triple.shape)
+        logging.debug("Extension shape: %s", extended_triple.shape)
         fg = np.concatenate([fg,extended_triple], axis=1)
-        print("FG+extended_FG: ", fg.shape)
+        logging.debug("FG+extended_FG: %s", fg.shape)
 
         # Count elements
         total_elements = len(pred)
@@ -98,8 +102,6 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         bg_total_num_elments = bg.shape[1]
         fg_num_elements = fg.shape[1]
 
-        print("tot|eas|hrd|fge")
-        print(total_elements,easy_bg_num_elements,hard_bg_num_elmenets,fg_num_elements)
 
         if bg_total_num_elments == 0:
             # (1) If there are only foreground proposals in a scene, all 64 samples should be foreground
@@ -144,8 +146,8 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
                 chosen_fg = fg
                 chosen_bg = random_sample(bg, num_proposals-fg_num_elements)
 
-        print("Chosen FG: ", chosen_fg.shape)
-        print("Chosen BG: ", chosen_bg.shape)
+        logging.debug("Chosen FG: %s", chosen_fg.shape)
+        logging.debug("Chosen BG: %s", chosen_bg.shape)
 
         #--------------- assigned_targets
         assigned_targets_fg = target[chosen_fg[1,:].astype(int)]
@@ -169,11 +171,11 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
 
 
-    print("====CONCLUDED====")
-    print("Assigned targets [64, 7]:     ", assigned_targets.shape)
-    print("Assigned xyz     [64, 512, 3]:", assigned_xyz.shape)
-    print("Assigned feat    [64, 512, C]:", assigned_feat.shape)
-    print("IOU calues       [64,]:       ", iou_samples.shape)
+    logging.debug("====CONCLUDED====")
+    logging.debug("Assigned targets [64, 7]:     %s", assigned_targets.shape)
+    logging.debug("Assigned xyz     [64, 512, 3]:%s", assigned_xyz.shape)
+    logging.debug("Assigned feat    [64, 512, C]:%s", assigned_feat.shape)
+    logging.debug("IOU calues       [64,]:       %s", iou_samples.shape)
 
     return assigned_targets, assigned_xyz, assigned_feat, iou_samples
 
@@ -181,15 +183,18 @@ if __name__ == '__main__':
     from testing_dataset_NO_HANDIN import DatasetLoader
     import yaml
 
+    print("To print the debug statements modify the configuration at the top of the file to")
+    print("logging.basicConfig(format='%(message)s',level=logging.DEBUG)")
+
     my_config =  yaml.safe_load("""{'root_dir': '/srv/beegfs-benderdata/scratch/ac_course/data/project_2', 'batch_size': 6, 'delta': 1.0, 'max_points': 512, 'num_samples': 64, 'num_fg_sample': 32, 'bg_hard_ratio': 0.5, 't_fg_lb': 0.55, 't_bg_hard_lb': 0.05, 't_bg_up': 0.45}""")
-    print("---___--- Running manual tests ---___---")
+    logging.debug("---___--- Running manual tests ---___---")
 
     train = True
     if(train):
-        print("Runnign TRAIN")
+        logging.debug("Runnign TRAIN")
         ds = DatasetLoader(config=my_config, split='train')
     else:
-        print("Running TEST")
+        logging.debug("Running TEST")
         ds = DatasetLoader(config=my_config, split='val')
     
 
