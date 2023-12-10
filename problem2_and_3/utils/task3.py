@@ -54,8 +54,10 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
     np.set_printoptions(suppress=True)
     # Task A.
-    # Get the index of the maximum value for each row
-    max_indices = np.argmax(iou, axis=1)
+    # Get the index of the maximum value for each row (indices for gt for every prediction)
+    indices_of_max_gt_per_proposal = np.argmax(iou, axis=1)
+    
+    pred_to_gt_matching = np.vstack([np.arange(len(pred)), indices_of_max_gt_per_proposal]).T
 
 
     #(sample#, target#, iou) [:,3]
