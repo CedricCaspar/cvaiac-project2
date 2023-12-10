@@ -105,9 +105,9 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         bg = triplets[:, triplets[2,:] < config['t_bg_up']]
         fg = triplets[:, triplets[2,:] >= config['t_fg_lb']]
 
-        logging.debug("Easy BG shape: %s",easy_bg.shape)
-        logging.debug("Hard BG shape: %s", hard_bg.shape)
-        logging.debug("Foreground shape: %s", fg.shape)
+        #logging.debug("Easy BG shape: %s",easy_bg.shape)
+        #logging.debug("Hard BG shape: %s", hard_bg.shape)
+        #logging.debug("Foreground shape: %s", fg.shape)
 
         # Extend FG samples by adding one FG march for each GT -> prediction matching
         #FIXME check if empty GT/only invalid gt matches == 0 break this step
@@ -120,11 +120,11 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         if len(iou_gt) > 0:
             extended_triple = np.vstack([gt_max_indices ,gt_target_indices, iou_gt ])
 
-            logging.debug("Extension shape: %s", extended_triple.shape)
+            #logging.debug("Extension shape: %s", extended_triple.shape)
             fg = np.concatenate([fg,extended_triple], axis=1)
-            logging.debug("FG+extended_FG: %s", fg.shape)
-        else:
-            logging.warn("You encountered an empty FG match!")
+            #logging.debug("FG+extended_FG: %s", fg.shape)
+        #else:
+            #logging.warn("You encountered an empty FG match!")
         
 
         # Count elements
@@ -171,8 +171,8 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
                 chosen_fg = fg
                 chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - fg_num_elements, config)
 
-        logging.debug("Chosen FG: %s", chosen_fg.shape)
-        logging.debug("Chosen BG: %s", chosen_bg.shape)
+        #logging.debug("Chosen FG: %s", chosen_fg.shape)
+        #logging.debug("Chosen BG: %s", chosen_bg.shape)
 
         #--------------- assigned_targets
         assigned_targets_fg = target[chosen_fg[1,:].astype(int)]
@@ -196,11 +196,11 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
 
 
-    logging.debug("====CONCLUDED====")
-    logging.debug("Assigned targets [64, 7]:     %s", assigned_targets.shape)
-    logging.debug("Assigned xyz     [64, 512, 3]:%s", assigned_xyz.shape)
-    logging.debug("Assigned feat    [64, 512, C]:%s", assigned_feat.shape)
-    logging.debug("IOU calues       [64,]:       %s", iou_samples.shape)
+    #logging.debug("====CONCLUDED====")
+    #logging.debug("Assigned targets [64, 7]:     %s", assigned_targets.shape)
+    #logging.debug("Assigned xyz     [64, 512, 3]:%s", assigned_xyz.shape)
+    #logging.debug("Assigned feat    [64, 512, C]:%s", assigned_feat.shape)
+    #logging.debug("IOU calues       [64,]:       %s", iou_samples.shape)
 
     return assigned_targets, assigned_xyz, assigned_feat, iou_samples
 
