@@ -402,6 +402,7 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         
         # if there are no points in the box, continue with the next box
         if point_of_box_count == 0:
+            #print("no points in box ", i)
             continue
         
         # if there are more than 512 points, randomly sample until 512
@@ -437,13 +438,20 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
             actual_indices = ind[indices_of_indices]
             
             # append, copy the features and points to the corresponding lists
+            #print("actual_indices.shape: ", actual_indices.shape)
             features_per_box.append(feat[actual_indices])
             points_per_box.append(xyz[actual_indices])
-            
+        
+        if point_of_box_count == max_points:
+            # append, copy the features and points to the corresponding lists
+            features_per_box.append(feat[ind])
+            points_per_box.append(xyz[ind])
+        
         # append the pred index to the valid predictions list, since we have not skipped this box    
         pred_filtered_indices.append(i)
     
     # convert the lists to numpy arrays
+    #print("len(points_per_box): ", len(points_per_box))
     pred_filtered_indices = np.array(pred_filtered_indices)
     points_per_box_np = np.array(points_per_box)
     features_per_box_np = np.array(features_per_box)

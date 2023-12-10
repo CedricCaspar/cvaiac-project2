@@ -51,15 +51,21 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     '''
     iou = get_iou(pred, target) #(N,M) pairwise iou
     num_proposals = 64
+    
+    #print("pred.shape: ", pred.shape)
+    #print("xyz.shape: ", xyz.shape)
+    #print("feat.shape: ", feat.shape)
 
+    assert pred.shape[0] == xyz.shape[0] == feat.shape[0]
+    
     np.set_printoptions(suppress=True)
     # Task A.
     # Get the index of the maximum value for each row
-    max_indices = np.argmax(iou, axis=1)
+    max_indices = np.argmax(iou, axis=1) # (N,) (0 to size of target)
     
     
     #(sample#, target#, iou) [:,3]
-    triplets = np.vstack([np.arange(len(pred)) ,max_indices, iou[np.arange(len(pred)), max_indices] ])
+    triplets = np.vstack([np.arange(len(pred)) ,max_indices, iou[np.arange(len(pred)), max_indices]])
 
     if not train:
         assigned_targets = target[triplets[1,:].astype(int)]
