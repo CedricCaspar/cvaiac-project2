@@ -25,10 +25,13 @@ mkdir -p ${TMPDIR}
 
 # WANDB_API_KEY="6ed0bb9347de3ef0b36edc340740c6041b246739"
 # wandb login $WANDB_API_KEY
-wandb login
 
 source /srv/beegfs-benderdata/scratch/ac_course_10/data/conda/etc/profile.d/conda.sh
 conda activate py39
 cd /srv/beegfs-benderdata/scratch/${USER}/data/cvaiac2023-project2/problem2_and_3
 
+echo "WandB Login"
+wandb login
+
+echo "Start Training"
 python train.py
