@@ -17,6 +17,25 @@ def random_sample(source, target_size):
     else:
         selected_items = np.concatenate([np.arange(source_size), np.random.choice(source_size, size=target_size-source_size, replace=True)])
         return source[:,selected_items]
+    
+def background_sampling(easy_bg, hard_bg, num_proposals, config):
+    
+    easy_bg_num_elements = easy_bg.shape[1]
+    hard_bg_num_elmenets = hard_bg.shape[1]
+    
+    if easy_bg_num_elements == 0:
+        chosen_bg = random_sample(hard_bg, num_proposals)
+    elif hard_bg_num_elmenets == 0:
+        chosen_bg = random_sample(easy_bg, num_proposals)
+    else:
+        num_hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
+        num_easy_samples = num_proposals-num_hard_samples
+
+        chosen_bg_easy = random_sample(easy_bg, num_easy_samples) 
+        chosen_bg_hard = random_sample(hard_bg, num_hard_samples)
+        chosen_bg = np.concatenate([chosen_bg_easy,chosen_bg_hard], axis=1)
+        
+    return chosen_bg
 
 def sample_proposals(pred, target, xyz, feat, config, train=False):
     '''
@@ -130,17 +149,8 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # pool). If only one difficulty class exists, all samples should be of that class.
 
             chosen_fg = np.empty((3, 0))
-            if easy_bg_num_elements == 0:
-                chosen_bg = random_sample(hard_bg, num_proposals)
-            elif hard_bg_num_elmenets == 0:
-                chosen_bg = random_sample(easy_bg, num_proposals)
-            else:
-                num_hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
-                num_easy_samples = num_proposals-num_hard_samples
+            chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals, config)
 
-                chosen_bg_easy = random_sample(easy_bg, num_easy_samples) 
-                chosen_bg_hard = random_sample(hard_bg, num_hard_samples)
-                chosen_bg = np.concatenate([chosen_bg_easy,chosen_bg_hard], axis=1)
         else:
             # (3) If the scene contains both foreground and background proposal
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
@@ -149,17 +159,17 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
 
             if fg_num_elements > config['num_fg_sample']:
                 chosen_fg = random_sample(fg, config['num_fg_sample'])
-                chosen_bg = random_sample(bg, config['num_fg_sample'])
+                chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - config['num_fg_sample'], config)
 
             elif fg_num_elements < config['num_fg_sample']:
             # - (3-2) if there are less than 32 foreground samples, all foreground samples should be taken, 
             #     and the remaining should be sampled from the background proposals such that a total of 64 are sampled per scene.
                 chosen_fg = fg
-                chosen_bg = random_sample(bg, num_proposals-fg_num_elements)
+                chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - fg_num_elements, config)
             else:
                 # There exactly 32 foreground samples
                 chosen_fg = fg
-                chosen_bg = random_sample(bg, num_proposals-fg_num_elements)
+                chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - fg_num_elements, config)
 
         logging.debug("Chosen FG: %s", chosen_fg.shape)
         logging.debug("Chosen BG: %s", chosen_bg.shape)
