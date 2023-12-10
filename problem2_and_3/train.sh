@@ -29,6 +29,6 @@ wandb login
 
 source /srv/beegfs-benderdata/scratch/ac_course_10/data/conda/etc/profile.d/conda.sh
 conda activate py39
-cd /srv/beegfs-benderdata/scratch/ac_course_11/data/cvaiac2023-project2/problem2_and_3
+cd /srv/beegfs-benderdata/scratch/${USER}/data/cvaiac2023-project2/problem2_and_3
 
 python train.py
