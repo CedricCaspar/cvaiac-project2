@@ -1,6 +1,6 @@
 import numpy as np
 
-from task1 import get_iou
+from .task1 import get_iou
 
 import logging
 
@@ -8,14 +8,14 @@ logging.basicConfig(format='%(message)s',level=logging.ERROR)
 
 
 def random_sample(source, target_size):
-    source_size = len(source)
+    source_size = source.shape[1]
     if source_size == target_size:
         return source
     elif source_size > target_size:
         selected_items = np.random.choice(source_size, size=target_size, replace=False)
         return source[:,selected_items]
     else:
-        selected_items = np.concatenate([np.arange(source_size),np.random.choice(source_size, size=target_size-source_size, replace=True)])
+        selected_items = np.concatenate([np.arange(source_size), np.random.choice(source_size, size=target_size-source_size, replace=True)])
         return source[:,selected_items]
 
 def sample_proposals(pred, target, xyz, feat, config, train=False):
@@ -85,15 +85,22 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         logging.debug("Foreground shape: %s", fg.shape)
 
         # Extend FG samples by adding one FG march for each GT -> prediction matching
+        #FIXME check if empty GT/only invalid gt matches == 0 break this step
         gt_max_indices = np.argmax(iou, axis=0)
         iou_gt = iou[gt_max_indices, np.arange(len(target))] #Compute to filter out matches = 0
+        gt_target_indices = np.arange(len(gt_max_indices))
+        gt_target_indices = gt_target_indices[iou_gt>0]
         gt_max_indices = gt_max_indices[iou_gt>0]
         iou_gt = iou_gt[iou_gt>0]
-        extended_triple = np.vstack([gt_max_indices ,np.arange(len(gt_max_indices)), iou_gt ])
+        if len(iou_gt) > 0:
+            extended_triple = np.vstack([gt_max_indices ,gt_target_indices, iou_gt ])
 
-        logging.debug("Extension shape: %s", extended_triple.shape)
-        fg = np.concatenate([fg,extended_triple], axis=1)
-        logging.debug("FG+extended_FG: %s", fg.shape)
+            logging.debug("Extension shape: %s", extended_triple.shape)
+            fg = np.concatenate([fg,extended_triple], axis=1)
+            logging.debug("FG+extended_FG: %s", fg.shape)
+        else:
+            logging.warn("You encountered an empty FG match!")
+        
 
         # Count elements
         total_elements = len(pred)
@@ -132,8 +139,10 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # (3) If the scene contains both foreground and background proposal
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
             #    The remaining 32 will then be background samples
+            #FIXME check how we get the background samples (specific ratios? Or any BG)
+
             if fg_num_elements > config['num_fg_sample']:
-                chosen_fg = random_sample(fg,config['num_fg_sample'])
+                chosen_fg = random_sample(fg, config['num_fg_sample'])
                 chosen_bg = random_sample(bg, config['num_fg_sample'])
 
             elif fg_num_elements < config['num_fg_sample']:
