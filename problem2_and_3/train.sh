@@ -12,15 +12,15 @@
 # exit when any command fails
 set -e
 
-export TMPDIR=/scratch/${USER}
+#export TMPDIR=/scratch/${USER}
 #export SAVEDIR=/srv/beegfs-benderdata/scratch/${USER}/data/ex1_submission
 # setup weights and biases
-export WANDB_API_KEY=$(cat "wandb.key")
-export WANDB_DIR=${TMPDIR}
-export WANDB_CACHE_DIR=${TMPDIR}
-export WANDB_CONFIG_DIR=${TMPDIR}
+#export WANDB_API_KEY=$(cat "wandb.key")
+#export WANDB_DIR=${TMPDIR}
+#export WANDB_CACHE_DIR=${TMPDIR}
+#export WANDB_CONFIG_DIR=${TMPDIR}
 
-mkdir -p ${TMPDIR}
+#mkdir -p ${TMPDIR}
 # mkdir -p ${SAVEDIR}
 
 # WANDB_API_KEY="6ed0bb9347de3ef0b36edc340740c6041b246739"
@@ -30,8 +30,8 @@ source /srv/beegfs-benderdata/scratch/ac_course_10/data/conda/etc/profile.d/cond
 conda activate py39
 cd /srv/beegfs-benderdata/scratch/${USER}/data/cvaiac2023-project2/problem2_and_3
 
-echo "WandB Login"
-wandb login
+#echo "WandB Login"
+#wandb login
 
 echo "Start Training"
 python train.py

@@ -28,7 +28,7 @@ def background_sampling(easy_bg, hard_bg, num_proposals, config):
     elif hard_bg_num_elmenets == 0:
         chosen_bg = random_sample(easy_bg, num_proposals)
     else:
-        num_hard_samples = np.floor(num_proposals*config['bg_hard_ratio'])
+        num_hard_samples = np.floor(num_proposals*config['bg_hard_ratio']).astype(int)
         num_easy_samples = num_proposals-num_hard_samples
 
         chosen_bg_easy = random_sample(easy_bg, num_easy_samples) 
