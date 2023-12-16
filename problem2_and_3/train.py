@@ -60,7 +60,7 @@ class LitModel(pl.LightningModule):
         save_detections(os.path.join(self.output_dir, 'pred'), batch['frame'], nms_pred, nms_score)
 
         # Visualization
-        if batch_idx % 10 == 0: # TODO reset for problem 3!!!!!
+        if batch_idx == 0: # TODO reset for problem 3!!!!!
             scene = point_scene(batch['points'], nms_pred, batch['target'], name=f'e{self.current_epoch}_b{batch_idx}')
             self.logger.experiment.log(scene, commit=True)
 
@@ -205,4 +205,5 @@ if __name__ == '__main__':
 
     config = adapt_config(config, run_name)    
 
-    validate(config, run_name)
+    #validate(config, run_name)
+    train(config, run_name)

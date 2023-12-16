@@ -52,11 +52,11 @@ def inside_test_fast(points, corners):
     
     #y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
 
-    dir2 = (b2-b3) # z
+    dir2 = (b2-b3)
     size2 = np.linalg.norm(dir2)
     dir2 = dir2 / size2
 
-    dir3 = (b4-b3) # x 
+    dir3 = (b4-b3) 
     size3 = np.linalg.norm(dir3)
     dir3 = dir3 / size3
 
@@ -141,9 +141,14 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     for i in range(number_of_boxes): 
         
         base_vector = enlarged_pred[i][6]
+        #print("base_vector: ", base_vector)
         #print("base_vector.shape: ", base_vector.shape)
         # indices of points that are in box i (p,)
         ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i]) 
+        
+        #print("grid_dir1: \n", grid_dir1)
+        #print("grid_dir2: \n", grid_dir2)
+        #print("grid_dir3: \n", grid_dir3)
         
         # number of points in box i (p)
         point_of_box_count = ind.shape[0]
@@ -162,8 +167,10 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         index3 = (np.arange(216) % 36) % 6
         
         # calculate the grid points
-        base_vector_reshaped = np.repeat(base_vector, 216, axis=0).reshape(216,3)
+        base_vector_reshaped = np.tile(base_vector, (216, 1))
+        #print("base_vector_reshaped: \n", base_vector_reshaped[:5])
         final_grid_points = base_vector_reshaped + grid_dir1[index1] + grid_dir2[index2] + grid_dir3[index3]
+    
         
         # get the features per grid index
         for j in range(216):
@@ -279,10 +286,12 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     
     # get the corners of the enlarged bounding boxes
     enlarged_pred_corners = label2corners(enlarged_pred) # ca 30 ms
+    #print("enlarged_pred_corners:")
+    #print(enlarged_pred_corners)
     
     # get the points in the enlarged bounding boxes
     pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_final(pred, enlarged_pred_corners, xyz, feat, config['max_points'], verbose=verbose)
-    
+
     return pred_filtered, points_in_enlarged_box, features_in_enlarged_box
 
 
@@ -298,7 +307,7 @@ if __name__ == '__main__':
     
     # create a list of xyz points with x between -3 and 3 with a step size of 0.1
     xyz_list = []
-    xyz_list.append([0, 1, 0])
+    xyz_list.append([0, 0, 0])
     for i in range(0, 4):
         xyz_list.append([0, -i+3, i])
         #xyz_list.append([0, 0, i/10 - 3])
@@ -307,12 +316,12 @@ if __name__ == '__main__':
     xyz_list.append([0, 0, 0])
     xyz_list = np.array(xyz_list)
 
-    pred = np.array([[0,0,0,1,1,1,0], [1,0,0,2,1,1,0], [1000,1000,1000, 1,1,1,0] ,[0,0,0,1,1,1,np.pi/2], [1,0,0,2,1,1,np.pi/2]]).astype(np.float32)
+    pred = np.array([[0,0,0,1,4,10,0]]).astype(np.float32) # 3 times height, 
     pred_enlarged = enlarge_box(pred, delta=1.0)
     
     feat = np.random.rand(len(xyz_list), 3)
-    print("feat:")
-    print(feat[:6])
+    #print("feat:")
+    #print(feat[:6])
         
     print("pred_enlarged:") # y zwischen 1 und -2, x zwischen -1.5 und 1.5, z zwischen -1.5 und 1.5
     print(pred_enlarged)
@@ -327,12 +336,9 @@ if __name__ == '__main__':
     print("pred_filtered:")
     print(a)
     print("-------------------------------------")
-    print("points_in_enlarged_box:")
-    print(b)
-    print("-------------------------------------")
-    print("features_in_enlarged_box:")
-    print(c)
-    
+ 
+    for i in range(217):
+        print(f'points_in_enlarged_box[0][{i}]: ', b[0][i])
     
     #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
     #pred = np.array([[0,0,0,1,1,1,0]])
