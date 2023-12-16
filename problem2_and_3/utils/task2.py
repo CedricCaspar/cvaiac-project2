@@ -18,108 +18,7 @@ def enlarge_box(pred, delta=1.0):
     enlarged_pred[:, 1] += delta
 
     return enlarged_pred
-
-def inside_test_other(points, label):
-    # label = [x,y,z,h,w,l,ry]
-    # translate the points to the origin
-    # subtract the location of the box from the points
-    translation = np.array([label[0], -label[1], label[2]])
-    #test_label = label.copy()
-    #test_label[1] = -test_label[1]
-    points_origin = points - translation
-    #points_origin[:,1] = points_origin[:,1] - label[3]/2
-    #print("points_origin.shape: ", points_origin.shape)
-
-    # rotate the points
-    rot_y = -label[6]
-
-    R_y = np.matrix([
-            [np.cos(rot_y), 0, np.sin(rot_y)],
-            [0, 1, 0],
-            [-np.sin(rot_y), 0, np.cos(rot_y)]
-        ])
-
-    points_origin_rotated = np.dot(R_y, points_origin.T).T
-    #print("points_origin_rotated.shape: ", points_origin_rotated.shape)
-    #print("points_origin_rotated: ", points_origin_rotated)
-
-    #x_mask = np.logical_and(points_origin_rotated[:,0] >= -label[5]/2, points_origin_rotated[:,0] <= label[5]/2)
-    x_mask = (np.absolute(points_origin_rotated[:,0]) <= label[5]/2)
-    #print("x_mask.shape: ", x_mask.shape)
-    #print("x_mask: ", x_mask)
-    #z_mask = np.logical_and(points_origin_rotated[:,2] >= -label[4]/2, points_origin_rotated[:,2] <= label[4]/2)
-    z_mask = (np.absolute(points_origin_rotated[:,2]) <= label[4]/2)
-    y_mask = np.logical_and(points_origin_rotated[:,1] >= 0, points_origin_rotated[:,1] <= label[3])
-    #y_mask = np.logical_and(points_origin_rotated[:,1] >= -label[3]/2, points_origin_rotated[:,1] <= label[3]/2)
-    #print("z_mask.shape: ", z_mask.shape)
-
-    mask = np.ravel(np.logical_and(y_mask, np.logical_and(x_mask, z_mask)))
-    #print("mask.shape: ", mask.shape)
-    return mask
-
-def point_in_box(point, corners, verbose=False):
-    if(verbose):
-        print("-------------------------------------")
-        print("point: ", point)
-    # if points is below the y value of the bottom face or above the y value of the top face -> return false
-    if point[1] > corners[0][1] or point[1] < corners[4][1]:
-        if (verbose):
-            print("point is not in box because of y value")
-        return False
-
-    c1 = corners[1]
-    c2 = corners[2]
-    c3 = corners[3]
-
-    u = c1 - c2
-    v = c3 - c2
-
-    if np.sign(np.dot(u, c1) - np.dot(u, point)) * np.sign(np.dot(u, c2) - np.dot(u, point)) > 0:
-        if (verbose):
-            print("point is not in box because of x value")
-        return False
-
-    if np.sign(np.dot(v, c3) - np.dot(v, point)) * np.sign(np.dot(v, c2) - np.dot(v, point)) > 0:
-        if (verbose):
-            print("point is not in box because of z value")
-        return False
-
-    return True
-
-def inside_test(point , cube3d):
-    """
-    cube3d  =  numpy array of the shape (8,3) with coordinates in the clockwise order. first the bottom plane is considered then the top one.
-    points = array of points with shape (N, 3).
-
-    Returns the indices of the points array which are outside the cube3d
-    """
-    t1,t2,t3,t4,b1,b2,b3,b4 = cube3d
-
-    dir1 = (t3-b3)
-    size1 = np.linalg.norm(dir1)
-    dir1 = dir1 / size1
-
-    dir2 = (b2-b3)
-    size2 = np.linalg.norm(dir2)
-    dir2 = dir2 / size2
-
-    dir3 = (b4-b3)
-    size3 = np.linalg.norm(dir3)
-    dir3 = dir3 / size3
-
-    cube3d_center = (b3 + t1)/2.0
-
-    dir_vec = point - cube3d_center
-
-    if(np.absolute(np.dot(dir_vec, dir1)) * 2 > size1):
-        return False
-    if(np.absolute(np.dot(dir_vec, dir2)) * 2 > size2):
-        return False
-    if(np.absolute(np.dot(dir_vec, dir3)) * 2 > size3):
-        return False
-
-    return True
-
+    
 
 def inside_test_fast(points, corners):
     t1,t2,t3,t4,b1,b2,b3,b4 = corners
@@ -130,11 +29,11 @@ def inside_test_fast(points, corners):
 
     #y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
 
-    dir2 = (b2-b3)
+    dir2 = (b2-b3) # z
     size2 = np.linalg.norm(dir2)
     dir2 = dir2 / size2
 
-    dir3 = (b4-b3)
+    dir3 = (b4-b3) # x 
     size3 = np.linalg.norm(dir3)
     dir3 = dir3 / size3
 
@@ -142,222 +41,70 @@ def inside_test_fast(points, corners):
 
     dir_vec = points - cube3d_center
 
+    
+    # project the points onto the three axes of the box
+    dot_dir1 = np.dot(dir_vec, dir1)
+    dot_dir2 = np.dot(dir_vec, dir2)
+    dot_dir3 = np.dot(dir_vec, dir3)
+    
+    # convert the projected points from the interval 
+    
     # create a mask for all points, true if the point is inside the box, false if not
-    mask = np.logical_and(np.absolute(np.dot(dir_vec, dir1)) * 2 <= size1,
-                          np.logical_and(np.absolute(np.dot(dir_vec, dir2)) * 2 <= size2,
-                          np.absolute(np.dot(dir_vec, dir3)) * 2 <= size3))
+    mask = np.logical_and(np.absolute(dot_dir1) * 2 <= size1,
+                          np.logical_and(np.absolute(dot_dir2) * 2 <= size2,
+                          np.absolute(dot_dir3) * 2 <= size3))
     
     indices = np.where(mask)[0]
-
-    return indices
-
-def inside_test_fast_all(points, corners):
-    t1 = corners[:,0]
-    b2 = corners[:,5]
-    b3 = corners[:,6]
-    b4 = corners[:,7]
-
-    y_mask = np.logical_and(points[:,1,np.newaxis] <= corners[:,0,1], points[:,1,np.newaxis] >= corners[:,4,1]).T
-
-    dir2 = (b2-b3)
-    size2 = np.linalg.norm(dir2,axis=1)[:,np.newaxis]
-    dir2 = dir2 / size2
-
-    dir3 = (b4-b3)
-    size3 = np.linalg.norm(dir3,axis=1)[:,np.newaxis]
-    dir3 = dir3 / size3
-
-    cube3d_center = (b3 + t1)/2.0
-
-    #calculate direction vector by subtracting the center of the box from the points
-    dir_vec = points - cube3d_center[:,np.newaxis,:]
-
-    abs_dot2 = np.absolute(np.einsum('npi,ni -> np',dir_vec, dir2))
-    abs_dot3 = np.absolute(np.einsum('npi,ni -> np',dir_vec, dir3))
-
-    mask = np.logical_and(y_mask,
-                          np.logical_and(abs_dot2 * 2 <= size2,
-                          abs_dot3 * 2 <= size3))
-    return mask
-
-
-def point_in_box_all_points(points, corners, verbose=False):
-    # calculate if point is below the y value of the bottom face or above the y value of the top face for all points simultaneously
-    y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
-
-    c1 = corners[1]
-    c2 = corners[2]
-    c3 = corners[3]
-    u = c1 - c2
-    v = c3 - c2
-
-    dot_u_c1 = np.dot(u, c1)
-    dot_u_c2 = np.dot(u, c2)
-    dot_v_c3 = np.dot(v, c3)
-    dot_v_c2 = np.dot(v, c2)
-
-    dot_u_points = np.dot(points, u)
-    dot_v_points = np.dot(points, v)
-
-    # calculate if point is in the box for all points simultaneously
-    uv_mask = np.logical_and(np.sign(dot_u_c1 - dot_u_points) * np.sign(dot_u_c2 - dot_u_points) <= 0,
-                                np.sign(dot_v_c3 - dot_v_points) * np.sign(dot_v_c2 - dot_v_points) <= 0)
-
-
-    complete_mask = np.logical_and(y_mask, uv_mask)
-
-    return complete_mask
-
-def point_in_box_all_points_and_corners(points, corners_array, verbose=False):
     
-    # calculate if point is below the y value of the bottom face or above the y value of the top face for all points and corners simultaneously
-    y_mask = np.logical_and(points[:,1,np.newaxis] <= corners_array[:,0,1], points[:,1,np.newaxis] >= corners_array[:,4,1])
-
-    c1 = corners_array[:,1]
-    c2 = corners_array[:,2]
-    c3 = corners_array[:,3]
-
-    u = c1 - c2
-    v = c3 - c2
-
-    dot_u_c1 = np.einsum('ij,ij->i', c1, u) # c1: (100,3), u: (100,3) -> (100,)
-    dot_u_c2 = np.einsum('ij,ij->i', c2, u)
-    dot_v_c3 = np.einsum('ij,ij->i', c3, v)
-    dot_v_c2 = np.einsum('ij,ij->i', c2, v)
-
-    dot_u_points = np.einsum('ij,kj->ik', points, u) # u: (100,3), points: (16384,3) -> (16384,100)
-    dot_v_points = np.einsum('ij,kj->ik', points, v)
-
-    # calculate if point is in the box for all points simultaneously   
-    uv_mask = np.logical_and(np.sign(dot_u_c1 - dot_u_points) * np.sign(dot_u_c2 - dot_u_points) <= 0,
-                             np.sign(dot_v_c3 - dot_v_points) * np.sign(dot_v_c2 - dot_v_points) <= 0)
-
-    complete_mask = np.logical_and(y_mask, uv_mask)
-
-    return complete_mask
-
-
-def get_points_and_features_in_box_all(pred, corners, xyz, feat, verbose=False):
-    #mask = point_in_box_all_points_and_corners(xyz, corners, verbose=verbose)
-    mask = inside_test_fast_all(xyz, corners)
-    # TODO maybe implement this for faster code
-
-    #xyz_feat = np.concatenate((xyz, feat), axis=1) #(16000, 3 + C)
-
-    #mask_transposed = np.transpose(mask) #(100, 16000)
-
-    non_empty_boxes = np.any(mask, axis=1) #(100,)
-
-    pred_filtered = pred[non_empty_boxes] #(100, 7)
-
-    return pred_filtered,0,0
-
-def get_points_and_features_in_box(pred, corners, xyz, feat, max_points ,verbose=False):
-    number_of_boxes = corners.shape[0]
-
-    # concatenate the xyz coordinates and the features
-    xyz_feat = np.concatenate((xyz, feat), axis=1)
     
-    # test for every xyz point if it is in the box
-    #points_per_box = np.zeros((number_of_boxes, 512, 3))
-    #features_per_box = np.zeros((number_of_boxes, 512, feat.shape[1]))
-    #pred_filtered = np.zeros((number_of_boxes, 7))
+    if indices.shape[0] == 0:
+        return indices, 0, 0, 0, 0
+    
+    dot_dir1_inside = dot_dir1[indices]
+    dot_dir2_inside = dot_dir2[indices]
+    dot_dir3_inside = dot_dir3[indices]
+    
+    half_size1 = size1 / 2
+    half_size2 = size2 / 2
+    half_size3 = size3 / 2
+    
+    # convert the projected points from the interval [-size/2, size/2] to [0,6]
+    dot_dir1_inside_projected = (dot_dir1_inside + half_size1) / size1 * 6
+    dot_dir2_inside_projected = (dot_dir2_inside + half_size2) / size2 * 6
+    dot_dir3_inside_projected = (dot_dir3_inside + half_size3) / size3 * 6
+    
+    # create indices between 0 and 6
+    dot_dir1_inside_indices = np.floor(dot_dir1_inside_projected).astype(np.int32)
+    dot_dir2_inside_indices = np.floor(dot_dir2_inside_projected).astype(np.int32)
+    dot_dir3_inside_indices = np.floor(dot_dir3_inside_projected).astype(np.int32)
+    
+    # change all indices with 6 to 5
+    dot_dir1_inside_indices[dot_dir1_inside_indices == 6] = 5
+    dot_dir2_inside_indices[dot_dir2_inside_indices == 6] = 5
+    dot_dir3_inside_indices[dot_dir3_inside_indices == 6] = 5
+    
+    #print("dot_dir1_inside_indices.shape: ", dot_dir1_inside_indices.shape)
+    #print("dot_dir2_inside_indices.shape: ", dot_dir2_inside_indices.shape)
+    #print("dot_dir3_inside_indices.shape: ", dot_dir3_inside_indices.shape)
+    
+    # combine them into one index
+    dot_dir_inside_indices = dot_dir1_inside_indices * 36 + dot_dir2_inside_indices * 6 + dot_dir3_inside_indices
+    #print("dot_dir_inside_indices.shape: ", dot_dir_inside_indices.shape)
+    
+    # calculate grid direction points
+    dir3_dist_half_interval = size3 / 12
+    dir1_dist_half_interval = size1 / 12
+    dir2_dist_half_interval = size2 / 12
+    
+    scaling_array = np.array([[1,1,1],[3,3,3],[5,5,5],[7,7,7],[9,9,9],[11,11,11]])
+    
+                    
+    grid_dir3 = dir3 * scaling_array * dir3_dist_half_interval
+    grid_dir2 = dir2 * scaling_array * dir2_dist_half_interval
+    grid_dir1 = dir1 * scaling_array * dir1_dist_half_interval
 
-    points_per_box = []
-    features_per_box = []
-    pred_filtered = []
-    #xyz_feat_final = np.zeros((512, 3 + feat.shape[1]))
-    #xyz_feat_list = []
+    return indices, dot_dir_inside_indices, grid_dir1, grid_dir2, grid_dir3
 
-    #indices_no_points = []
-    for i in range(number_of_boxes): 
-        #mask = point_in_box_all_points(xyz, corners[i], verbose=verbose)
-        mask = inside_test_fast(xyz, corners[i])
-        xyz_feat_filtered = xyz_feat[mask]
-
-        # test if there is at least one point in the box
-        if xyz_feat_filtered.shape[0] == 0:
-            continue
-
-        # if there are more than 512 points, randomly sample until 512
-        if xyz_feat_filtered.shape[0] > max_points:
-            xyz_feat_filtered = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], max_points, replace=False)]
-            #xyz_feat_final = xyz_feat_filtered[np.random.choice(xyz_feat_filtered.shape[0], 512, replace=False)]
-            
-        # if there are less than 512 points, randomly repeat points until 512
-        if xyz_feat_filtered.shape[0] < max_points:
-            # Calculate the number of points needed to reach 512
-            points_needed = max_points - xyz_feat_filtered.shape[0]
-
-            # Randomly sample a subset of the original array
-            random_subset = np.random.choice(xyz_feat_filtered.shape[0], size=points_needed, replace=True)
-
-            # Concatenate the original array with the randomly sampled subset
-            xyz_feat_filtered = np.concatenate((xyz_feat_filtered, xyz_feat_filtered[random_subset]), axis=0)
-            
-            
-        # add the points and features to the list of points and features
-        points = xyz_feat_filtered[:, :3]
-        features = xyz_feat_filtered[:, 3:]
-        #points = xyz_feat_final[:, :3]
-        #features = xyz_feat_final[:, 3:]
-
-        #points_per_box[i] = points
-        #features_per_box[i] = features
-        #pred_filtered[i] = pred[i]
-        
-        points_per_box.append(points)
-        features_per_box.append(features)
-        pred_filtered.append(pred[i])
-        #xyz_feat_list.append(xyz_feat_final)
-
-    # convert the lists to numpy arrays
-    pred_filtered = np.array(pred_filtered)
-    points_per_box = np.array(points_per_box)
-    features_per_box = np.array(features_per_box)
-
-    #xyz_feat_final = np.array(xyz_feat_list)
-
-    #points_per_box = xyz_feat_final[:, :, :3]
-    #features_per_box = xyz_feat_final[:, :, 3:]
-
-
-    #points_per_box = np.delete(points_per_box, indices_no_points, axis=0)
-    #features_per_box = np.delete(features_per_box, indices_no_points, axis=0)
-    #pred_filtered = np.delete(pred_filtered, indices_no_points, axis=0)
-
-    return pred_filtered, points_per_box, features_per_box
-
-
-def transform_points_in_box_frame_mask(pred, points):
-    '''
-    input
-        pred (100, 7)
-        points (16k, 3)
-    '''
-    N = len(pred)
-    P = len(points)
-
-    tiled_points = np.tile(points, (1, N)).reshape((-1, N, 3)) # (P, N, 3)
-
-    #print("shape tiled: ", tiled_points[:5])
-    center_shifted_points = tiled_points - pred[:, :3] # (P, N, 3)
-    #print("shifted points: ", center_shifted_points[:5])
-
-    n_cos = np.cos(-pred[:, 6])
-    n_sin = np.sin(-pred[:, 6])
-    rot_y = np.array([n_cos, np.zeros(N), -n_sin, np.zeros(N), np.ones(N), np.zeros(N), n_sin, np.zeros(N), n_cos]).T.reshape(N, 3, 3)
-    #print(rot_y[:5])
-    rot_points = np.einsum('pni,nji->pnj',center_shifted_points, rot_y)  # (P, N, 3) TODO isch rotation idi richtig richtig?
-    #print(rot_points[:5])
-    mask_y = np.logical_and(rot_points[:, :, 1:2] <= 0, rot_points[:, :, 1:2] >= -pred[np.newaxis, :, 3:4])
-
-    mask_x = np.logical_and(rot_points[:, :, 0:1] >= -pred[np.newaxis, :, 4:5]/2, rot_points[:, :, 0:1] <= pred[np.newaxis, :, 4:5]/2)
-
-    mask_z = np.logical_and(rot_points[:, :, 2:3] >= -pred[np.newaxis, :, 5:6]/2, rot_points[:, :, 2:3] <= pred[np.newaxis, :, 5:6]/2) # TODO Stimmed die dimensione überi?
-    #print(mask_x[:5])
-    #print(mask_z[:5])
-    return np.logical_and(np.logical_and(mask_x, mask_z), mask_y) # (P, N, bool)
 
 def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_points ,verbose=False):
     number_of_boxes = enlarged_pred.shape[0]
@@ -366,34 +113,72 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     pred_filtered_indices = []
     features_per_box = []
     points_per_box = []
+    
+    max_points = max_points - 216
 
-    for i in range(number_of_boxes):
+    for i in range(number_of_boxes): 
+        
+        base_vector = enlarged_pred[i][6]
+        #print("base_vector.shape: ", base_vector.shape)
         # indices of points that are in box i (p,)
-        ind = inside_test_fast(xyz, enlarged_pred[i])
-
+        ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i]) 
+        
         # number of points in box i (p)
         point_of_box_count = ind.shape[0]
-
+        
         # if there are no points in the box, continue with the next box
         if point_of_box_count == 0:
+            #print("no points in box ", i)
             continue
-
+        
+        final_grid_features = np.zeros((216, feat.shape[1]))
+        #final_grid_points = np.zeros((216, 3))
+        
+        # calculate reverse index for grid points
+        index1 = np.arange(216) // 36
+        index2 = (np.arange(216) % 36) // 6
+        index3 = (np.arange(216) % 36) % 6
+        
+        # calculate the grid points
+        base_vector_reshaped = np.repeat(base_vector, 216, axis=0).reshape(216,3)
+        final_grid_points = base_vector_reshaped + grid_dir1[index1] + grid_dir2[index2] + grid_dir3[index3]
+        
+        # get the features per grid index
+        for j in range(216):
+            
+            # get the indices of the points that are in the grid
+            indices_of_points_in_grid = np.where(grid_indices == j)[0]
+            
+            # if there are no points in the grid, continue with the next grid
+            if indices_of_points_in_grid.shape[0] == 0:
+                continue
+            
+            # get the actual indices of the features of the points in the grid
+            actual_feature_indices = ind[indices_of_points_in_grid]
+            
+            # get the features of the points in the grid
+            features_in_grid = feat[actual_feature_indices]
+            
+            # get the mean of the features in the grid
+            mean_features_in_grid = np.mean(features_in_grid, axis=0)
+            #print("mean_features_in_grid.shape: ", mean_features_in_grid.shape)
+            
+            # set the mean features of the grid
+            final_grid_features[j] = mean_features_in_grid
+              
         # if there are more than 512 points, randomly sample until 512
         if point_of_box_count > max_points:
-
+            
             # sample 512 indices from 0 to point_of_box_count without replacement (512,) indices that are in the range of 0 to point_of_box_count
+            #print("max_points: ", max_points)
             indices_of_indices=np.random.choice(point_of_box_count, max_points, replace=False)
 
             # get the actual indices of the points in the box by applying the sampled indices to the real indices array
             actual_indices = ind[indices_of_indices]
 
-            # append, copy the features and points to the corresponding lists
-            features_per_box.append(feat[actual_indices])
-            points_per_box.append(xyz[actual_indices])
-
         # if there are less than 512 points, randomly repeat points until 512
-        if point_of_box_count < max_points:
-
+        elif point_of_box_count < max_points:
+            
             # Calculate the number of points needed to reach 512
             points_needed = max_points - point_of_box_count
 
@@ -410,11 +195,22 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
             # get the actual indices of the points in the box by applying the sampled indices to the real indices array
             actual_indices = ind[indices_of_indices]
 
-            # append, copy the features and points to the corresponding lists
-            features_per_box.append(feat[actual_indices])
-            points_per_box.append(xyz[actual_indices])
 
-        # append the pred index to the valid predictions list, since we have not skipped this box
+        else:
+            actual_indices = ind
+
+        # concatenate grid and actual features and also grid points and actual points
+        final_features = np.concatenate((final_grid_features, feat[actual_indices]), axis=0)
+        final_points = np.concatenate((final_grid_points, xyz[actual_indices]), axis=0)
+
+        #print("final_features.shape: ", final_features.shape)
+        #print("final_points.shape: ", final_points.shape)
+
+        # append, copy the features and points to the corresponding lists
+        features_per_box.append(final_features)
+        points_per_box.append(final_points)
+
+        # append the pred index to the valid predictions list, since we have not skipped this box    
         pred_filtered_indices.append(i)
 
     # convert the lists to numpy arrays

@@ -46,6 +46,7 @@ class CheckTest():
 		# Compute recall and duration for the same frame count
 		# Displayed on the progress bar are YOUR SOLUTION / RECORDED SOLUTION
 		demo_length = recorded_recall.size
+		#demo_length = len(self.ds)
 		recall = np.empty((demo_length,))
 		duration = np.empty((demo_length,))
 		pbar = tqdm(range(demo_length), disable=warmup)
@@ -61,6 +62,7 @@ class CheckTest():
 		if not warmup:
 			self.display_test_result(np.abs(recall.mean() - recorded_recall.mean()) <= ERROR_TRESHOLD,
 									 duration.mean() > DURATION_THRESHOLD*recorded_duration.mean())
+      
 
 	def task2(self, warmup=False):
 		from utils.task2 import roi_pool
