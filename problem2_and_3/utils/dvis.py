@@ -11,7 +11,7 @@ from load_data import load_data
 
 class Visualizer():
     def __init__(self):
-        self.canvas = SceneCanvas(keys='interactive', show=True)
+        self.canvas = SceneCanvas(keys='interactive', show=True, size=(2080, 1720))
         self.grid = self.canvas.central_widget.add_grid()
         self.view = vispy.scene.widgets.ViewBox(border_color='white',
                                                 parent=self.canvas.scene)
@@ -31,7 +31,7 @@ class Visualizer():
                                    [5, 1], [5, 4], [5, 6],
                                    [7, 3], [7, 4], [7, 6]])
 
-    def update(self, points):
+    def update(self, points, color_array=[[230, 230, 230]]):
         '''
         :param points: point cloud data
                         shape (N, 3)          
@@ -39,11 +39,11 @@ class Visualizer():
         is colored depending on its semantic label
         '''
 
-        labelled_points = np.array([[230, 230, 230] for p in points])
+        labelled_points = np.array([color_array[i % 512] for i, p in enumerate(points)])
         normalized_point = labelled_points / 255.
         # convert bgr to rgb
         normalized_point = normalized_point[:, ::-1]
-        self.sem_vis.set_data(points, edge_color=normalized_point, face_color=normalized_point, size=1)
+        self.sem_vis.set_data(points, edge_color=normalized_point, face_color=normalized_point, size=2)
 
     def update_boxes(self, corners):
         '''
@@ -68,7 +68,7 @@ class Visualizer():
         self.obj_vis.set_data(corners.reshape(-1, 3),
                               connect=connect,
                               width=2,
-                              color=[0, 1, 0, 1])
+                              color=[0, 0.8, 0, 1])
 
     def filter_fov(self, data):
         velodyne_points = data['velodyne'][:, :3]
