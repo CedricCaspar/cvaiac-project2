@@ -138,8 +138,8 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     features_per_box = []
     points_per_box = []
     
-    grid_size_small = 3
-    grid_size_big = 5
+    grid_size_small = 2
+    grid_size_big = 4
     grid_size_total = grid_size_small * grid_size_big * grid_size_small
     
     max_points = max_points - grid_size_total
