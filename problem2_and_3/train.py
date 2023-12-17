@@ -62,7 +62,7 @@ class LitModel(pl.LightningModule):
         # Visualization
         if batch_idx == 0: # TODO reset for problem 3!!!!!
             scene = point_scene(batch['points'], nms_pred, batch['target'], name=f'e{self.current_epoch}_b{batch_idx}')
-            self.logger.experiment.log(scene, commit=True)
+            self.logger.experiment.log(scene, commit=False)
 
     def validation_epoch_end(self, outputs):
         easy, moderate, hard = compute_map(self.valid_dataset.hf,

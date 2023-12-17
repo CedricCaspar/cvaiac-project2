@@ -158,7 +158,7 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
             #print("no points in box ", i)
             continue
         
-        final_grid_features = np.zeros((216, feat.shape[1]))
+        final_grid_features = np.zeros((216, feat.shape[1])).astype(np.float32)
         #final_grid_points = np.zeros((216, 3))
         
         # calculate reverse index for grid points
@@ -170,10 +170,10 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         base_vector_reshaped = np.tile(base_vector, (216, 1))
         #print("base_vector_reshaped: \n", base_vector_reshaped[:5])
         final_grid_points = base_vector_reshaped + grid_dir1[index1] + grid_dir2[index2] + grid_dir3[index3]
-    
+        final_grid_points = final_grid_points.astype(np.float32)
         
         # get the features per grid index
-        for j in range(216):
+        for j in range(45):
             
             # get the indices of the points that are in the grid
             indices_of_points_in_grid = np.where(grid_indices == j)[0]
