@@ -43,7 +43,7 @@ def enlarge_box(pred, delta=1.0):
     return enlarged_pred
     
 
-def inside_test_fast(points, corners):
+def inside_test_fast(points, corners, grid_size_small, grid_size_big):
     t1,t2,t3,t4,b1,b2,b3,b4 = corners
 
     dir1 = (t3-b3)
@@ -53,11 +53,11 @@ def inside_test_fast(points, corners):
     #y_mask = np.logical_and(points[:,1] <= corners[0][1], points[:,1] >= corners[4][1])
 
     dir2 = (b2-b3)
-    size2 = np.linalg.norm(dir2)
+    size2 = np.linalg.norm(dir2) #length
     dir2 = dir2 / size2
 
     dir3 = (b4-b3) 
-    size3 = np.linalg.norm(dir3)
+    size3 = np.linalg.norm(dir3) #width
     dir3 = dir3 / size3
 
     cube3d_center = (b3 + t1)/2.0
@@ -68,8 +68,6 @@ def inside_test_fast(points, corners):
     dot_dir1 = np.dot(dir_vec, dir1)
     dot_dir2 = np.dot(dir_vec, dir2)
     dot_dir3 = np.dot(dir_vec, dir3)
-    
-    # convert the projected points from the interval 
     
     # create a mask for all points, true if the point is inside the box, false if not
     mask = np.logical_and(np.absolute(dot_dir1) * 2 <= size1,
@@ -82,6 +80,7 @@ def inside_test_fast(points, corners):
     if indices.shape[0] == 0:
         return indices, 0, 0, 0, 0
     
+    
     dot_dir1_inside = dot_dir1[indices]
     dot_dir2_inside = dot_dir2[indices]
     dot_dir3_inside = dot_dir3[indices]
@@ -90,10 +89,12 @@ def inside_test_fast(points, corners):
     half_size2 = size2 / 2
     half_size3 = size3 / 2
     
-    # convert the projected points from the interval [-size/2, size/2] to [0,6]
-    dot_dir1_inside_projected = (dot_dir1_inside + half_size1) / size1 * 6
-    dot_dir2_inside_projected = (dot_dir2_inside + half_size2) / size2 * 6
-    dot_dir3_inside_projected = (dot_dir3_inside + half_size3) / size3 * 6
+    # convert the projected points from the interval [-size/2, size/2] to [0, grid_size_small] or [0, grid_size_big]
+    # size 1 and size 3 should have grid size grid_size_small = 3, size 2 should have grid size grid_size_big = 5
+    
+    dot_dir1_inside_projected = (dot_dir1_inside + half_size1) / size1 * grid_size_small
+    dot_dir2_inside_projected = (dot_dir2_inside + half_size2) / size2 * grid_size_big
+    dot_dir3_inside_projected = (dot_dir3_inside + half_size3) / size3 * grid_size_small
     
     # create indices between 0 and 6
     dot_dir1_inside_indices = np.floor(dot_dir1_inside_projected).astype(np.int32)
@@ -101,29 +102,30 @@ def inside_test_fast(points, corners):
     dot_dir3_inside_indices = np.floor(dot_dir3_inside_projected).astype(np.int32)
     
     # change all indices with 6 to 5
-    dot_dir1_inside_indices[dot_dir1_inside_indices == 6] = 5
-    dot_dir2_inside_indices[dot_dir2_inside_indices == 6] = 5
-    dot_dir3_inside_indices[dot_dir3_inside_indices == 6] = 5
+    dot_dir1_inside_indices[dot_dir1_inside_indices == grid_size_small] = grid_size_small - 1
+    dot_dir2_inside_indices[dot_dir2_inside_indices == grid_size_big] = grid_size_big - 1
+    dot_dir3_inside_indices[dot_dir3_inside_indices == grid_size_small] = grid_size_small - 1
     
     #print("dot_dir1_inside_indices.shape: ", dot_dir1_inside_indices.shape)
     #print("dot_dir2_inside_indices.shape: ", dot_dir2_inside_indices.shape)
     #print("dot_dir3_inside_indices.shape: ", dot_dir3_inside_indices.shape)
     
     # combine them into one index
-    dot_dir_inside_indices = dot_dir1_inside_indices * 36 + dot_dir2_inside_indices * 6 + dot_dir3_inside_indices
+    dot_dir_inside_indices = dot_dir1_inside_indices * (grid_size_small * grid_size_big) + dot_dir2_inside_indices * grid_size_small + dot_dir3_inside_indices
+
     #print("dot_dir_inside_indices.shape: ", dot_dir_inside_indices.shape)
     
     # calculate grid direction points
-    dir3_dist_half_interval = size3 / 12
-    dir1_dist_half_interval = size1 / 12
-    dir2_dist_half_interval = size2 / 12
+    dir1_dist_half_interval = size1 / (2 * grid_size_small)
+    dir2_dist_half_interval = size2 / (2 * grid_size_big)
+    dir3_dist_half_interval = size3 / (2 * grid_size_small)
     
-    scaling_array = np.array([[1,1,1],[3,3,3],[5,5,5],[7,7,7],[9,9,9],[11,11,11]])
-    
-                    
-    grid_dir3 = dir3 * scaling_array * dir3_dist_half_interval
-    grid_dir2 = dir2 * scaling_array * dir2_dist_half_interval
-    grid_dir1 = dir1 * scaling_array * dir1_dist_half_interval
+    scaling_array_small = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_small)])
+    scaling_array_big = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_big)])
+
+    grid_dir3 = dir3 * scaling_array_small * dir3_dist_half_interval
+    grid_dir2 = dir2 * scaling_array_big * dir2_dist_half_interval
+    grid_dir1 = dir1 * scaling_array_small * dir1_dist_half_interval
 
     return indices, dot_dir_inside_indices, grid_dir1, grid_dir2, grid_dir3
 
@@ -136,7 +138,13 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     features_per_box = []
     points_per_box = []
     
-    max_points = max_points - 216
+    grid_size_small = 3
+    grid_size_big = 5
+    grid_size_total = grid_size_small * grid_size_big * grid_size_small
+    
+    max_points = max_points - grid_size_total
+    
+    grid_size_small_big = grid_size_small * grid_size_big
 
     for i in range(number_of_boxes): 
         
@@ -144,7 +152,7 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         #print("base_vector: ", base_vector)
         #print("base_vector.shape: ", base_vector.shape)
         # indices of points that are in box i (p,)
-        ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i]) 
+        ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i], grid_size_small, grid_size_big) 
         
         #print("grid_dir1: \n", grid_dir1)
         #print("grid_dir2: \n", grid_dir2)
@@ -158,22 +166,22 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
             #print("no points in box ", i)
             continue
         
-        final_grid_features = np.zeros((216, feat.shape[1])).astype(np.float32)
+        final_grid_features = np.zeros((grid_size_total, feat.shape[1])).astype(np.float32)
         #final_grid_points = np.zeros((216, 3))
         
         # calculate reverse index for grid points
-        index1 = np.arange(216) // 36
-        index2 = (np.arange(216) % 36) // 6
-        index3 = (np.arange(216) % 36) % 6
+        index1 = np.arange(grid_size_total) // grid_size_small_big
+        index2 = (np.arange(grid_size_total) % grid_size_small_big) // grid_size_small
+        index3 = (np.arange(grid_size_total) % grid_size_small_big) % grid_size_small
         
         # calculate the grid points
-        base_vector_reshaped = np.tile(base_vector, (216, 1))
+        base_vector_reshaped = np.tile(base_vector, (grid_size_total, 1))
         #print("base_vector_reshaped: \n", base_vector_reshaped[:5])
         final_grid_points = base_vector_reshaped + grid_dir1[index1] + grid_dir2[index2] + grid_dir3[index3]
         final_grid_points = final_grid_points.astype(np.float32)
         
         # get the features per grid index
-        for j in range(45):
+        for j in range(grid_size_total):
             
             # get the indices of the points that are in the grid
             indices_of_points_in_grid = np.where(grid_indices == j)[0]
@@ -288,7 +296,7 @@ def roi_pool(pred, xyz, feat, config, verbose=False):
     enlarged_pred_corners = label2corners(enlarged_pred) # ca 30 ms
     #print("enlarged_pred_corners:")
     #print(enlarged_pred_corners)
-    
+
     # get the points in the enlarged bounding boxes
     pred_filtered, points_in_enlarged_box, features_in_enlarged_box = get_points_and_features_in_box_final(pred, enlarged_pred_corners, xyz, feat, config['max_points'], verbose=verbose)
 
