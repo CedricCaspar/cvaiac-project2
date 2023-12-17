@@ -43,7 +43,7 @@ def enlarge_box(pred, delta=1.0):
     return enlarged_pred
     
 
-def inside_test_fast(points, corners, grid_size_small, grid_size_big):
+def inside_test_fast(points, corners, grid_size_small, grid_size_big, scaling_array_small, scaling_array_big):
     t1,t2,t3,t4,b1,b2,b3,b4 = corners
 
     dir1 = (t3-b3)
@@ -119,9 +119,6 @@ def inside_test_fast(points, corners, grid_size_small, grid_size_big):
     dir1_dist_half_interval = size1 / (2 * grid_size_small)
     dir2_dist_half_interval = size2 / (2 * grid_size_big)
     dir3_dist_half_interval = size3 / (2 * grid_size_small)
-    
-    scaling_array_small = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_small)])
-    scaling_array_big = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_big)])
 
     grid_dir3 = dir3 * scaling_array_small * dir3_dist_half_interval
     grid_dir2 = dir2 * scaling_array_big * dir2_dist_half_interval
@@ -138,9 +135,12 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     features_per_box = []
     points_per_box = []
     
-    grid_size_small = 2
-    grid_size_big = 4
+    grid_size_small = 3
+    grid_size_big = 5
     grid_size_total = grid_size_small * grid_size_big * grid_size_small
+    
+    scaling_array_small = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_small)])
+    scaling_array_big = np.array([[2*j+1, 2*j+1, 2*j+1] for j in range(grid_size_big)])
     
     max_points = max_points - grid_size_total
     
@@ -152,7 +152,7 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         #print("base_vector: ", base_vector)
         #print("base_vector.shape: ", base_vector.shape)
         # indices of points that are in box i (p,)
-        ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i], grid_size_small, grid_size_big) 
+        ind, grid_indices, grid_dir1, grid_dir2, grid_dir3 = inside_test_fast(xyz, enlarged_pred[i], grid_size_small, grid_size_big, scaling_array_small, scaling_array_big) 
         
         #print("grid_dir1: \n", grid_dir1)
         #print("grid_dir2: \n", grid_dir2)
