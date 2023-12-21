@@ -110,7 +110,7 @@ class Visualizer():
         
         
 if __name__ == '__main__':
-    data = load_data('data/demo.p') # Change to data.p for your final submission 
+    data = load_data('data/data.p') # Change to data.p for your final submission 
     visualizer = Visualizer()
     
     # change this to True to filter all points in the cam2 fov

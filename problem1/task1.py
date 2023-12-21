@@ -125,7 +125,7 @@ def draw_boxes(data):
 
 
 # Load data
-data = load_data('data/demo.p') # Change to data.p for your final submission 
+data = load_data('data/data.p') # Change to data.p for your final submission 
 
 # Transform points into image
 img = transform_points(data)
