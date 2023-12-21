@@ -141,7 +141,8 @@ def train(config, run_name):
         accelerator='ddp' if torch.cuda.is_available() else None,
         **config['trainer']
     )
-    litModel = LitModel(config)
+    checkpoint_path = '/srv/beegfs-benderdata/scratch/ac_course_12/data/project2/problem2_and_3/output/G4_1219-0839_problem3_9d9ff/trainer/G4_1219-0839_problem3_9d9ff/checkpoints/epoch=7-step=10671.ckpt'
+    litModel = LitModel.load_from_checkpoint(checkpoint_path=checkpoint_path, config=config)
     trainer.fit(litModel)
     trainer.test(litModel)
 

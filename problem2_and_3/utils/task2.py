@@ -167,6 +167,7 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
             continue
         
         final_grid_features = np.zeros((grid_size_total, feat.shape[1])).astype(np.float32)
+        #print("final_grid_features.shape: ", final_grid_features.shape)
         #final_grid_points = np.zeros((216, 3))
         
         # calculate reverse index for grid points
@@ -176,8 +177,15 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         
         # calculate the grid points
         base_vector_reshaped = np.tile(base_vector, (grid_size_total, 1))
+        #print("base_vector_reshaped.shape: ", base_vector_reshaped.shape)
         #print("base_vector_reshaped: \n", base_vector_reshaped[:5])
         final_grid_points = base_vector_reshaped + grid_dir1[index1] + grid_dir2[index2] + grid_dir3[index3]
+        
+        # TODO maybe delte index arrays or change the wandb updating to true in train.py
+        del index1
+        del index2
+        del index3
+        
         final_grid_points = final_grid_points.astype(np.float32)
         
         # get the features per grid index
@@ -249,7 +257,13 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
         
         # append the pred index to the valid predictions list, since we have not skipped this box    
         pred_filtered_indices.append(i)
-    
+        
+        #delete stuff
+        del final_grid_features
+        del final_grid_points
+        del final_features
+        del final_points
+        
     # convert the lists to numpy arrays
     #print("len(points_per_box): ", len(points_per_box))
     pred_filtered_indices = np.array(pred_filtered_indices)
@@ -258,6 +272,10 @@ def get_points_and_features_in_box_final(pred, enlarged_pred, xyz, feat, max_poi
     
     if pred_filtered_indices.shape[0] == 0:
         return np.array([]), np.array([]), np.array([])
+    
+    #delete stuff
+    del scaling_array_big
+    del scaling_array_small
     
     return pred[pred_filtered_indices], points_per_box_np, features_per_box_np
 
