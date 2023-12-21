@@ -130,19 +130,3 @@ def compute_recall(pred, target, threshold):
 
     return recall
     
-
-if __name__ == '__main__':
-    print("!---------------------------------------------------!")    
-    print("!Tests run manually!")
-    # (N,7) 3D bounding box with (x,y,z,h,w,l,ry)
-
-    gt=np.array([[0,0,0,10,1,1,np.pi/4], [0,0,0,10,1,1,np.pi/5]])
-    pred=np.array([[0,0,0,10,1,1,np.pi/3]])
-    
-    #gt = np.array([[0.5,0,0.5, 1, math.sqrt(2), math.sqrt(2), 0]])
-    #pred = np.array([[0,0,0,1,1,1,0]])
-    
-    print(get_iou(pred=pred, target=gt, verbose=True))
-    #print(compute_recall(pred=pred, target=gt, threshold=0.5))
-
-   

@@ -15,7 +15,7 @@ def nms(pred, score, threshold):
         s_f (M,7) 3D bounding boxes after NMS
         c_f (M,1) corresopnding confidence scores
     '''
-     # copy pred into sp such that we do not change pred and change y to 0 and h to 1 as explained in the task description
+    # copy pred into sp such that we do not change pred and change y to 0 and h to 1 as explained in the task description
     sp = pred.copy()
     sp[:,1] = 0
     sp[:,3] = 1

@@ -35,7 +35,6 @@ class RegressionLoss(nn.Module):
             return torch.tensor(0.0)
         
         # compute losses as mentioned in task description
-
         loss_location = self.loss(pred_masked[:,:3].float(), target_masked[:,:3].float())
         loss_size = self.loss(pred_masked[:,3:6].float(), target_masked[:,3:6].float())
         loss_rotation = self.loss(pred_masked[:,6].float(), target_masked[:,6].float())

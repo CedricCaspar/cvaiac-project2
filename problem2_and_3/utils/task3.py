@@ -71,10 +71,6 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     iou = get_iou(pred, target) #(N,M) pairwise iou
     num_proposals = 64
     
-    #print("pred.shape: ", pred.shape)
-    #print("xyz.shape: ", xyz.shape)
-    #print("feat.shape: ", feat.shape)
-
     assert pred.shape[0] == xyz.shape[0] == feat.shape[0]
     
     np.set_printoptions(suppress=True)
@@ -82,8 +78,6 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     # Get the index of the maximum value for each row
     max_indices = np.argmax(iou, axis=1) # (N,) (0 to size of target)
     
-    
-    #(sample#, target#, iou) [:,3]
     triplets = np.vstack([np.arange(len(pred)) ,max_indices, iou[np.arange(len(pred)), max_indices]])
 
     if not train:
@@ -94,39 +88,25 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
     else:
         # Subtask B ---------------------------
 
-        # print(triplets[2,:])
-        # print(iou[np.arange(len(pred)), max_indices])
-
         # Match samples to GT, determine if maximal proposals are 
         # bg_weak / bg_strong / fg
-
         easy_bg = triplets[:, triplets[2,:]< config['t_bg_hard_lb']]
         hard_bg = triplets[:, np.logical_and( triplets[2,:] < config['t_bg_up'],  triplets[2,:] >= config['t_bg_hard_lb'])]
         bg = triplets[:, triplets[2,:] < config['t_bg_up']]
         fg = triplets[:, triplets[2,:] >= config['t_fg_lb']]
 
-        #logging.debug("Easy BG shape: %s",easy_bg.shape)
-        #logging.debug("Hard BG shape: %s", hard_bg.shape)
-        #logging.debug("Foreground shape: %s", fg.shape)
-
         # Extend FG samples by adding one FG march for each GT -> prediction matching
-        #FIXME check if empty GT/only invalid gt matches == 0 break this step
         gt_max_indices = np.argmax(iou, axis=0)
-        iou_gt = iou[gt_max_indices, np.arange(len(target))] #Compute to filter out matches = 0
+        iou_gt = iou[gt_max_indices, np.arange(len(target))]
         gt_target_indices = np.arange(len(gt_max_indices))
         gt_target_indices = gt_target_indices[iou_gt>0]
         gt_max_indices = gt_max_indices[iou_gt>0]
         iou_gt = iou_gt[iou_gt>0]
         if len(iou_gt) > 0:
-            extended_triple = np.vstack([gt_max_indices ,gt_target_indices, iou_gt ])
+            extended_triple = np.vstack([gt_max_indices ,gt_target_indices, iou_gt])
 
-            #logging.debug("Extension shape: %s", extended_triple.shape)
             fg = np.concatenate([fg,extended_triple], axis=1)
-            #logging.debug("FG+extended_FG: %s", fg.shape)
-        #else:
-            #logging.warn("You encountered an empty FG match!")
         
-
         # Count elements
         total_elements = len(pred)
         easy_bg_num_elements = easy_bg.shape[1]
@@ -155,7 +135,6 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
             # (3) If the scene contains both foreground and background proposal
             # - (3-1) if there are more than 32 foreground samples, foreground proposals should be sampled until 32. 
             #    The remaining 32 will then be background samples
-            #FIXME check how we get the background samples (specific ratios? Or any BG)
 
             if fg_num_elements > config['num_fg_sample']:
                 chosen_fg = random_sample(fg, config['num_fg_sample'])
@@ -167,12 +146,9 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
                 chosen_fg = fg
                 chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - fg_num_elements, config)
             else:
-                # There exactly 32 foreground samples
+                # There are exactly 32 foreground samples
                 chosen_fg = fg
                 chosen_bg = background_sampling(easy_bg, hard_bg, num_proposals - fg_num_elements, config)
-
-        #logging.debug("Chosen FG: %s", chosen_fg.shape)
-        #logging.debug("Chosen BG: %s", chosen_bg.shape)
 
         #--------------- assigned_targets
         assigned_targets_fg = target[chosen_fg[1,:].astype(int)]
@@ -194,34 +170,4 @@ def sample_proposals(pred, target, xyz, feat, config, train=False):
         iou_values_bg = chosen_bg[2,:]
         iou_samples = np.concatenate([iou_values_fg, iou_values_bg])
 
-
-
-    #logging.debug("====CONCLUDED====")
-    #logging.debug("Assigned targets [64, 7]:     %s", assigned_targets.shape)
-    #logging.debug("Assigned xyz     [64, 512, 3]:%s", assigned_xyz.shape)
-    #logging.debug("Assigned feat    [64, 512, C]:%s", assigned_feat.shape)
-    #logging.debug("IOU calues       [64,]:       %s", iou_samples.shape)
-
     return assigned_targets, assigned_xyz, assigned_feat, iou_samples
-
-if __name__ == '__main__':
-    from testing_dataset_NO_HANDIN import DatasetLoader
-    import yaml
-
-    print("To print the debug statements modify the configuration at the top of the file to")
-    print("logging.basicConfig(format='%(message)s',level=logging.DEBUG)")
-
-    my_config =  yaml.safe_load("""{'root_dir': '/srv/beegfs-benderdata/scratch/ac_course/data/project_2', 'batch_size': 6, 'delta': 1.0, 'max_points': 512, 'num_samples': 64, 'num_fg_sample': 32, 'bg_hard_ratio': 0.5, 't_fg_lb': 0.55, 't_bg_hard_lb': 0.05, 't_bg_up': 0.45}""")
-    logging.debug("---___--- Running manual tests ---___---")
-
-    train = True
-    if(train):
-        logging.debug("Runnign TRAIN")
-        ds = DatasetLoader(config=my_config, split='train')
-    else:
-        logging.debug("Running TEST")
-        ds = DatasetLoader(config=my_config, split='val')
-    
-
-    ds.collate_batch(ds)
-    
