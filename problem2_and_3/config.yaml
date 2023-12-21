@@ -2,13 +2,13 @@
 # Material for Project 2
 # For further questions contact Ozan Unal, ozan.unal@vision.ee.ethz.ch
 
-name: 'validate' # TODO
+name: 'problem3' # TODO
 group_id: 04 # TODO
 
 data:
     root_dir: '/srv/beegfs-benderdata/scratch/ac_course/data/project_2'
     batch_size: 6
-    delta: 1.0                  # Task 2a: Extension of the bounding boxes
+    delta: 0.8                  # Task 2a: Extension of the bounding boxes
     max_points: 512             # Task 2b: Maximum points per pooled region
     num_samples: 64             # Task 3b: Number of samples per frame
     num_fg_sample: 32           # Task 3b: Maximum allowed number of foreground samples
@@ -49,10 +49,10 @@ eval:
 
 trainer:
     default_root_dir: '/srv/beegfs-benderdata/scratch/$USER/data/project2/problem2_and_3/output'
-    max_epochs: 35
+    max_epochs: 17
     check_val_every_n_epoch: 1
     # resume_from_checkpoint:
     num_sanity_val_steps: 0
     # Uncomment the following options if you want to try out framework changes without training too long
     #limit_train_batches: 10
-    log_every_n_steps: 300
+    #log_every_n_steps: 300

@@ -60,9 +60,9 @@ class LitModel(pl.LightningModule):
         save_detections(os.path.join(self.output_dir, 'pred'), batch['frame'], nms_pred, nms_score)
 
         # Visualization
-        if batch_idx % 20 == 0: # TODO reset for problem 3!!!!!
+        if batch_idx == 0: # TODO reset for problem 3!!!!!
             scene = point_scene(batch['points'], nms_pred, batch['target'], name=f'e{self.current_epoch}_b{batch_idx}')
-            self.logger.experiment.log(scene, commit=True)
+            self.logger.experiment.log(scene, commit=False)
 
     def validation_epoch_end(self, outputs):
         easy, moderate, hard = compute_map(self.valid_dataset.hf,
@@ -141,7 +141,8 @@ def train(config, run_name):
         accelerator='ddp' if torch.cuda.is_available() else None,
         **config['trainer']
     )
-    litModel = LitModel(config)
+    checkpoint_path = '/srv/beegfs-benderdata/scratch/ac_course_12/data/project2/problem2_and_3/output/G4_1219-0839_problem3_9d9ff/trainer/G4_1219-0839_problem3_9d9ff/checkpoints/epoch=7-step=10671.ckpt'
+    litModel = LitModel.load_from_checkpoint(checkpoint_path=checkpoint_path, config=config)
     trainer.fit(litModel)
     trainer.test(litModel)
 
@@ -154,26 +155,27 @@ def validate(config, run_name):
         project='CVAIAC-Ex2',
         save_dir=os.path.join(config["trainer"]["default_root_dir"])
     )
-
-    checkpoint_local_callback = ModelCheckpoint(
-        dirpath='/srv/beegfs-benderdata/scratch/ac_course_10/data/cvaiac2023-project2/problem2_and_3/G4_1211-1528_default_08496/trainer/G4_1211-1528_default_08496/checkpoints',
-    )
+    checkpoint_path = '/srv/beegfs-benderdata/scratch/ac_course_12/data/cvaiac2023-project2/problem2_and_3/G4_1211-1528_default_08496/trainer/G4_1211-1528_default_08496/checkpoints/epoch=34-step=46689.ckpt'
+    #checkpoint_local_callback = ModelCheckpoint(
+    #    dirpath=checkpoint_path,
+    #)
 
     print("Start training", run_name)
+    litModel = LitModel.load_from_checkpoint(checkpoint_path=checkpoint_path, config=config)
 
     trainer = pl.Trainer(
         logger=wandb_logger,
-        callbacks=checkpoint_local_callback,
         gpus=-1 if torch.cuda.is_available() else None,
         accelerator='ddp' if torch.cuda.is_available() else None,
         **config['trainer']
     )
     print("Start loading Model")
-    checkpoint_path = '/srv/beegfs-benderdata/scratch/$USER/data/project2/problem2_and_3/G4_1211-1528_default_08496/trainer/G4_1211-1528_default_08496/checkpoints/epoch=34-step=46689.ckpt'
+    
+    
+    
     # loaded_model = LitModel.load_from_checkpoint(checkpoint_path=checkpoint_path)
-    litModel = LitModel(config)
-    loaded_model = litModel.load_from_checkpoint(checkpoint_path=checkpoint_path)
-    trainer.validate(loaded_model)
+    #loaded_model = litModel.load_from_checkpoint(checkpoint_path=checkpoint_path)
+    trainer.validate(litModel)
     #trainer.validate(litModel, ckpt_path=checkpoint_path) # , dataloaders=loaded_model.val_dataloader()
 
     wandb.finish()
@@ -204,4 +206,5 @@ if __name__ == '__main__':
 
     config = adapt_config(config, run_name)    
 
-    validate(config, run_name)
+    #validate(config, run_name)
+    train(config, run_name)

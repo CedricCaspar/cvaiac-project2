@@ -15,6 +15,8 @@ def point_scene(points, pred, target, threshold=0.5, name='test'):
     threshold (float) when to consider a prediction correct
     '''
     all_boxes = []
+    if pred.shape[0] == 0: #TODO: added this line because of bug when pred is empty
+        pred = np.asarray([-1,-1,-1,-100,-100,-100,-1], dtype=np.float32).reshape(1,7)
     iou = get_iou(pred, target).max(axis=1)
     correct = iou >= threshold
 
